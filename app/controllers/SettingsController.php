@@ -44,20 +44,31 @@ class SettingsController {
         }
         // handle form submission
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            // site name and admin email saved to session for simplicity
+            // site name and admin email saved to session and DB
             if (isset($_POST['site_name'])) {
-                $_SESSION['site_name'] = trim($_POST['site_name']);
+                $siteName = trim($_POST['site_name']);
+                $_SESSION['site_name'] = $siteName;
+                if (class_exists('Setting')) {
+                    $s = new Setting();
+                    $s->setValue('site_name', $siteName);
+                }
             }
             if (isset($_POST['admin_email'])) {
-                $_SESSION['admin_email'] = trim($_POST['admin_email']);
+                $adminEmail = trim($_POST['admin_email']);
+                $_SESSION['admin_email'] = $adminEmail;
+                if (class_exists('Setting')) {
+                    $s = $s ?? new Setting();
+                    $s->setValue('admin_email', $adminEmail);
+                }
             }
 
             if (isset($_POST['language'])) {
-                $_SESSION['language'] = trim($_POST['language']);
-            }
-
-            if (isset($_POST['full_weight'])) {
-                $_SESSION['full_weight'] = trim($_POST['full_weight']);
+                $language = trim($_POST['language']);
+                $_SESSION['language'] = $language;
+                if (class_exists('Setting')) {
+                    $s = $s ?? new Setting();
+                    $s->setValue('language', $language);
+                }
             }
 
             // handle exchange rate
@@ -133,69 +144,6 @@ class SettingsController {
                     }
                 }
 
-                // handle table size prices
-                if (isset($_POST['table_size_small_price'])) {
-                    $price = trim($_POST['table_size_small_price']);
-                    if (is_numeric($price) && $price >= 0) {
-                        if ($currency === 'riel') {
-                            $price = $price / $exchangeRate;
-                        }
-                        $ok = $s->setValue('table_size_small_price', $price);
-                        if (!$ok) {
-                            $bookingSaved = false;
-                            $bookingErrors[] = 'table_size_small_price: ' . $s->getLastError();
-                        }
-                    }
-                }
-                if (isset($_POST['table_size_front_middle_price'])) {
-                    $price = trim($_POST['table_size_front_middle_price']);
-                    if (is_numeric($price) && $price >= 0) {
-                        if ($currency === 'riel') {
-                            $price = $price / $exchangeRate;
-                        }
-                        $ok = $s->setValue('table_size_front_middle_price', $price);
-                        if (!$ok) {
-                            $bookingSaved = false;
-                            $bookingErrors[] = 'table_size_front_middle_price: ' . $s->getLastError();
-                        }
-                    }
-                }
-                if (isset($_POST['table_size_large_back_price'])) {
-                    $price = trim($_POST['table_size_large_back_price']);
-                    if (is_numeric($price) && $price >= 0) {
-                        if ($currency === 'riel') {
-                            $price = $price / $exchangeRate;
-                        }
-                        $ok = $s->setValue('table_size_large_back_price', $price);
-                        if (!$ok) {
-                            $bookingSaved = false;
-                            $bookingErrors[] = 'table_size_large_back_price: ' . $s->getLastError();
-                        }
-                    }
-                }
-
-                // handle detailed table size prices by day type
-                $tableSizes = ['small', 'front_middle', 'large_back'];
-                $dayTypes = ['normal', 'weekend', 'holiday'];
-                foreach ($tableSizes as $size) {
-                    foreach ($dayTypes as $day) {
-                        $key = 'table_size_' . $size . '_price_' . $day;
-                        if (isset($_POST[$key])) {
-                            $price = trim($_POST[$key]);
-                            if (is_numeric($price) && $price >= 0) {
-                                if ($currency === 'riel') {
-                                    $price = $price / $exchangeRate;
-                                }
-                                $ok = $s->setValue($key, $price);
-                                if (!$ok) {
-                                    $bookingSaved = false;
-                                    $bookingErrors[] = $key . ': ' . $s->getLastError();
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // handle default table image
                 if (isset($_POST['default_table_image'])) {
                     $imageUrl = trim($_POST['default_table_image']);
@@ -219,7 +167,53 @@ class SettingsController {
                     }
                 }
 
+                // handle table type mappings
+                $tableTypes = ['small', 'big_back', 'big_front'];
+                foreach ($tableTypes as $type) {
+                    $key = 'table_type_' . $type . '_numbers';
+                    if (isset($_POST[$key])) {
+                        $numbers = trim($_POST[$key]);
+                        $ok = $s->setValue($key, $numbers);
+                        if (!$ok) {
+                            $bookingSaved = false;
+                            $bookingErrors[] = $key . ': ' . $s->getLastError();
+                        }
+                    }
+                }
+
                 $_SESSION['booking_save_status'] = ['saved' => $bookingSaved, 'errors' => $bookingErrors];
+            }
+
+            // handle table prices
+            if (class_exists('Setting') && isset($_POST['tab']) && $_POST['tab'] == 'table_prices') {
+                $s = $s ?? new Setting();
+                $priceKeys = [
+                    'table_price_small_normal_morning',
+                    'table_price_small_normal_afternoon',
+                    'table_price_small_normal_night',
+                    'table_price_small_weekend_morning',
+                    'table_price_small_weekend_afternoon',
+                    'table_price_small_weekend_night',
+                    'table_price_big_back_normal_morning',
+                    'table_price_big_back_normal_afternoon',
+                    'table_price_big_back_normal_night',
+                    'table_price_big_back_weekend_morning',
+                    'table_price_big_back_weekend_afternoon',
+                    'table_price_big_back_weekend_night',
+                    'table_price_big_front_normal_morning',
+                    'table_price_big_front_normal_afternoon',
+                    'table_price_big_front_normal_night',
+                    'table_price_big_front_weekend_morning',
+                    'table_price_big_front_weekend_afternoon',
+                    'table_price_big_front_weekend_night',
+                ];
+                foreach ($priceKeys as $key) {
+                    if (isset($_POST[$key])) {
+                        $value = floatval($_POST[$key]);
+                        $s->setValue($key, $value);
+                    }
+                }
+                $_SESSION['table_prices_saved'] = true;
             }
 
             // handle logo upload
@@ -267,6 +261,31 @@ class SettingsController {
                     $s = $s ?? new Setting();
                     $s->savePoster($nameFile, $mime, $data, $posterName);
                 }
+            }
+
+            // handle telegram settings
+            if (class_exists('Setting') && isset($_POST['save_telegram'])) {
+                $s = $s ?? new Setting();
+                $telegramKeys = [
+                    'telegram_bot_token',
+                    'telegram_chat_id',
+                    'telegram_topic_booking',
+                    'telegram_topic_stock',
+                    'telegram_topic_sale',
+                    'telegram_topic_shift',
+                    'telegram_template_booking',
+                    'telegram_template_stock',
+                    'telegram_template_sale',
+                    'telegram_template_shift',
+                    'telegram_template_payment',
+                    'telegram_template_receipt'
+                ];
+                foreach ($telegramKeys as $key) {
+                    if (isset($_POST[$key])) {
+                        $s->setValue($key, trim($_POST[$key]));
+                    }
+                }
+                $_SESSION['telegram_settings_saved'] = true;
             }
 
             // redirect to show saved message
@@ -423,6 +442,68 @@ class SettingsController {
             if (class_exists('Setting')) {
                 $s = new Setting();
                 $res = $s->updatePoster($input['id'], $input['filename'], $input['mime'], $data);
+                echo json_encode(['success' => $res]);
+            } else {
+                echo json_encode(['success' => false, 'error' => 'Setting class not found']);
+            }
+        } else {
+            echo json_encode(['success' => false, 'error' => 'Invalid input']);
+        }
+        exit;
+    }
+
+    public function update_table_image_order() {
+        header('Content-Type: application/json');
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (isset($input['order']) && is_array($input['order'])) {
+            if (class_exists('Setting')) {
+                $s = new Setting();
+                // Get current table names
+                $currentNames = [];
+                for ($i = 1; $i <= 20; $i++) {
+                    $name = $s->getValue('table_name_' . $i);
+                    if (!empty($name)) {
+                        $currentNames[$i] = $name;
+                    }
+                }
+                
+                // Create new order array
+                $newOrder = [];
+                foreach ($input['order'] as $item) {
+                    $number = $item['number'];
+                    if (isset($currentNames[$number])) {
+                        $newOrder[] = $currentNames[$number];
+                    }
+                }
+                
+                // Save in new order
+                foreach ($newOrder as $index => $name) {
+                    $newNumber = $index + 1;
+                    $s->setValue('table_name_' . $newNumber, $name);
+                }
+                
+                // Clear remaining slots
+                for ($i = count($newOrder) + 1; $i <= 20; $i++) {
+                    $s->setValue('table_name_' . $i, '');
+                }
+                
+                echo json_encode(['success' => true]);
+            } else {
+                echo json_encode(['success' => false, 'error' => 'Setting class not found']);
+            }
+        } else {
+            echo json_encode(['success' => false, 'error' => 'Invalid input']);
+        }
+        exit;
+    }
+
+    public function update_table_image() {
+        header('Content-Type: application/json');
+        $input = json_decode(file_get_contents('php://input'), true);
+        if (isset($input['number']) && isset($input['name'])) {
+            if (class_exists('Setting')) {
+                $s = new Setting();
+                $res = $s->setValue('table_name_' . $input['number'], $input['name']);
                 echo json_encode(['success' => $res]);
             } else {
                 echo json_encode(['success' => false, 'error' => 'Setting class not found']);

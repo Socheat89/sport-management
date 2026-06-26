@@ -371,5 +371,6 @@
         });
     });
 </script>
+<!-- PWA install prompt removed as requested -->
 </body>
 </html>

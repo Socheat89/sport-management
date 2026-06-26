@@ -1,4 +1,5 @@
 <?php
+require_once 'config/db.php';
 require_once 'app/models/Database.php';
 $db = Database::getInstance()->getConnection();
 $result = $db->query('DESCRIBE transactions');

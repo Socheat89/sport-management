@@ -2,6 +2,14 @@
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
+// Load site_name from database if not in session
+if (!isset($_SESSION['site_name'])) {
+    if (file_exists(__DIR__ . '/../models/Setting.php')) {
+        require_once __DIR__ . '/../models/Setting.php';
+        $setting = new Setting();
+        $_SESSION['site_name'] = $setting->getValue('site_name') ?? 'Sport Management';
+    }
+}
 function __($key) {
     $lang = $_SESSION['language'] ?? 'km';
     $translations = [
@@ -267,6 +275,16 @@ function __($key) {
             'Start Time' => 'Start Time',
             'Stop Time' => 'Stop Time',
             'Shift ID' => 'Shift ID',
+            'Shifts' => 'Shifts',
+            'Sports Shifts Management' => 'Sports Shifts Management',
+            'Add New Shift' => 'Add New Shift',
+            'Shift Name' => 'Shift Name',
+            'Table Type' => 'Table Type',
+            'Day Type' => 'Day Type',
+            'Table Prices' => 'Table Prices',
+            'Close Shift' => 'Close Shift',
+            'Closing this shift will stop all running tables, record their sales, and archive them so they are not visible in future shifts. The data will remain in the database.' => 'Closing this shift will stop all running tables, record their sales, and archive them so they are not visible in future shifts. The data will remain in the database.',
+            'Close Shift and Archive Tables' => 'Close Shift and Archive Tables',
         ],
         'km' => [
             'Dashboard' => 'ផ្ទាំងគ្រប់គ្រង',
@@ -530,9 +548,39 @@ function __($key) {
             'Start Time' => 'Start Time',
             'Stop Time' => 'ពេលវេលាឈប់',
             'Shift ID' => 'លេខសម្គាល់វគ្គ',
+            'Shifts' => 'វេន',
+            'Sports Shifts Management' => 'ការគ្រប់គ្រងវេនកីឡា',
+            'Add New Shift' => 'បន្ថែមវេនថ្មី',
+            'Shift Name' => 'ឈ្មោះវេន',
+            'Table Type' => 'ប្រភេទតារាង',
+            'Day Type' => 'ប្រភេទថ្ងៃ',
+            'Table Prices' => 'តម្លៃតារាង',
+            'Close Shift' => 'បិទវេន',
+            'Closing this shift will stop all running tables, record their sales, and archive them so they are not visible in future shifts. The data will remain in the database.' => 'ការបិទវេននេះនឹងបញ្ចប់តារាងទាំងអស់ដែលកំពុងដំណើរការ កត់ត្រាការលក់របស់ពួកវា និងទុកពួកវានៅក្នុងបណ្ណសារ ដើម្បីមិនឱ្យឃើញក្នុងវេនអនាគតទេ។ ទិន្នន័យនឹងនៅសល់ក្នុងមូលដ្ឋានទិន្នន័យ។',
+            'Close Shift and Archive Tables' => 'បិទវេន និងទុកតារាងក្នុងបណ្ណសារ',
+            'Shift Close Receipt' => 'វិក្កយបត្របិទវេន',
         ],
     ];
     return $translations[$lang][$key] ?? $key;
+}
+/**
+ * Normalize and format stored datetimes that use the legacy placeholder date `2000-01-01`.
+ * If the stored datetime has year 2000, replace the date part with `$preferDate` (Y-m-d)
+ * or with today's date if not provided. Returns a formatted string using `$format`.
+ */
+function formatDisplayDateTime($storedDatetime, $preferDate = null, $format = 'd-m-Y h:i A') {
+    if (empty($storedDatetime)) return '';
+    $ts = strtotime($storedDatetime);
+    if ($ts === false) return $storedDatetime;
+    $year = date('Y', $ts);
+    if ($year == '2000') {
+        // use preferDate (Y-m-d) or today
+        $datePart = $preferDate ? date('Y-m-d', strtotime($preferDate)) : date('Y-m-d');
+        $timePart = date('H:i:s', $ts);
+        $combined = $datePart . ' ' . $timePart;
+        $ts = strtotime($combined);
+    }
+    return date($format, $ts);
 }
 $currentAction = $_GET['action'] ?? 'dashboard';
 $isDisplay = isset($_GET['display']);
@@ -574,11 +622,17 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3498db">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Happy Sport">
+    <link rel="apple-touch-icon" href="https://i.ibb.co/qLTQ0V5y/image.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@100..700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="/sport-management/manifest.php">
     <title><?php echo htmlspecialchars($_SESSION['site_name'] ?? 'Sport Management Dashboard'); ?></title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
@@ -587,6 +641,8 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
     <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="icon" href="https://i.ibb.co/qLTQ0V5y/image.png">
     <style>
         body {
             font-family: 'Kantumruy Pro', 'Mona Sans', sans-serif;
@@ -621,6 +677,67 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
                 padding: 10px;
             }
         }
+        /* Sidebar responsive improvements */
+        @media (max-height: 600px) {
+            #main-sidebar {
+                padding-bottom: 100px; /* Extra space for small screens */
+            }
+            .sidebar-nav {
+                padding-top: 1rem;
+                padding-bottom: 1rem;
+            }
+            .sidebar-nav li {
+                margin: 0.25rem 1rem;
+            }
+        }
+        @media (max-height: 500px) {
+            #main-sidebar {
+                padding-bottom: 120px;
+            }
+            .sidebar-nav {
+                padding-top: 0.5rem;
+                padding-bottom: 0.5rem;
+            }
+            .sidebar-nav li a {
+                padding: 0.75rem 1rem;
+                font-size: 0.9rem;
+            }
+            .sidebar-nav li .sub-menu li a {
+                padding: 0.5rem 1rem;
+                font-size: 0.85rem;
+            }
+        }
+        @media (max-width: 768px) and (max-height: 600px) {
+            #main-sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                height: 100vh;
+                overflow-y: auto;
+                z-index: 1000;
+            }
+        }
+        /* Hide sidebar on very small screens to avoid conflicts with bottom nav */
+        @media (max-width: 640px) and (max-height: 500px) {
+            #main-sidebar {
+                display: none !important;
+            }
+        }
+        /* Custom scrollbar for sidebar */
+        #main-sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+        #main-sidebar::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+        #main-sidebar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 3px;
+        }
+        #main-sidebar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
         .sortable-placeholder {
             background: rgba(255,255,255,0.2);
             border: 2px dashed #fff;
@@ -632,7 +749,7 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
 </head>
 <body class="<?php echo $isDisplay ? 'bg-white' : 'bg-gradient-to-br from-blue-50 to-indigo-50'; ?> text-gray-800">
 </head>
-    <aside id="main-sidebar" class="sidebar fixed left-0 top-0 h-screen w-72 bg-gradient-to-b from-indigo-800 to-indigo-900 text-white flex flex-col shadow-2xl z-50 transition-all duration-200 transform hidden md:flex md:translate-x-0 border-b-2 border-indigo-600">
+    <aside id="main-sidebar" class="sidebar fixed left-0 top-0 h-screen w-72 bg-gradient-to-b from-indigo-800 to-indigo-900 text-white flex flex-col shadow-2xl z-50 transition-all duration-200 transform hidden md:flex md:translate-x-0 border-b-2 border-indigo-600 overflow-y-auto">
         <div class="sidebar-header">
             <h2 class="flex items-center justify-between gap-3 text-indigo-100 text-xl font-medium px-4 py-6">
                 <?php
@@ -687,7 +804,7 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
             </style>
             <hr class="Line-header">
         </div>
-        <nav class="flex-1"><ul id="sortable-nav" class="sidebar-nav flex flex-col overflow-y-auto py-8 list-none">
+        <nav class="flex-1"><ul id="sortable-nav" class="sidebar-nav flex flex-col py-8 list-none">
             <?php
             $userPerms = $_SESSION['user']['sidebar_permissions'] ?? [];
             $isSuper = $_SESSION['user']['role'] === 'super_admin';
@@ -705,10 +822,11 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
                     <?php endif; ?>
                     <i class="fa-solid fa-circle-chevron-down"></i>
                 </a>
-                <ul class="sub-menu <?php echo (in_array($currentAction, ['schedule', 'shift_report', 'table_list'])) ? 'pl-8' : 'hidden pl-8'; ?>" id="booking-dropdown">
+                <ul class="sub-menu <?php echo (in_array($currentAction, ['schedule', 'shift_report', 'table_list', 'shift_close_receipt'])) ? 'pl-8' : 'hidden pl-8'; ?>" id="booking-dropdown">
                     <li><a href="?action=schedule" class="block text-gray-200 px-4 py-3 rounded-lg hover:bg-indigo-700 transition-colors <?php echo ($currentAction=='schedule') ? 'bg-indigo-700 text-white' : ''; ?>" data-action="schedule"><i class="fas fa-calendar mr-2"></i> <span class="sidebar-label"><?php echo __('Manage Schedules'); ?></span></a></li>
                     <li><a href="?action=table_list" class="block text-gray-200 px-4 py-3 rounded-lg hover:bg-indigo-700 transition-colors <?php echo ($currentAction=='table_list') ? 'bg-indigo-700 text-white' : ''; ?>" data-action="table_list"><i class="fas fa-list mr-2"></i> <span class="sidebar-label"><?php echo __('Table List'); ?></span></a></li>
                     <li><a href="?action=shift_report" class="block text-gray-200 px-4 py-3 rounded-lg hover:bg-indigo-700 transition-colors <?php echo ($currentAction=='shift_report') ? 'bg-indigo-700 text-white' : ''; ?>" data-action="shift_report"><i class="fas fa-chart-line mr-2"></i> <span class="sidebar-label"><?php echo __('Shift Report'); ?></span></a></li>
+                    <li><a href="?action=shift_close_receipt" target="_blank" class="block text-gray-200 px-4 py-3 rounded-lg hover:bg-indigo-700 transition-colors <?php echo ($currentAction=='shift_close_receipt') ? 'bg-indigo-700 text-white' : ''; ?>" data-action="shift_close_receipt"><i class="fas fa-receipt mr-2"></i> <span class="sidebar-label"><?php echo __('Shift Close Receipt'); ?></span></a></li>
                 </ul>
             </div>
             <?php endif; ?></li>
@@ -760,6 +878,9 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
             <li class="sortable-item" data-action="settings"><?php if ($isSuper || in_array('settings', $userPerms)): ?>
             <a href="?action=settings" class="block text-lg text-white px-6 py-4 mx-4 my-2 rounded-xl font-normal hover:bg-indigo-700 transition-all duration-300 transform hover:translate-x-1 hover:shadow-lg <?php echo ($currentAction=='settings') ? 'bg-indigo-700 shadow-lg' : ''; ?>" data-action="settings"><i class="fas fa-cog mr-3"></i> <span class="sidebar-label"><?php echo __('Settings'); ?></span></a>
             <?php endif; ?></li>
+            <li class="sortable-item" data-action="users"><?php if ($isSuper || in_array('users', $userPerms)): ?>
+            <a href="?action=users" class="block text-lg text-white px-6 py-4 mx-4 my-2 rounded-xl font-normal hover:bg-indigo-700 transition-all duration-300 transform hover:translate-x-1 hover:shadow-lg <?php echo ($currentAction=='users') ? 'bg-indigo-700 shadow-lg' : ''; ?>" data-action="users"><i class="fas fa-users mr-3"></i> <span class="sidebar-label"><?php echo __('Users'); ?></span></a>
+            <?php endif; ?></li>
         </ul></nav>
         <div class="px-4 pb-4 border-t border-indigo-400 pt-4 mt-4 bg-indigo-800 bg-opacity-50 rounded-lg mx-4">
             <div class="flex items-center justify-between mb-2">
@@ -810,6 +931,12 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
             <span class="text-xs"><?php echo __('Settings'); ?></span>
         </a>
         <?php endif; ?>
+        <?php if ($isSuper || in_array('users', $userPerms)): ?>
+        <a href="?action=users" class="flex flex-col items-center py-1 px-2 text-center <?php echo ($currentAction=='users') ? 'text-yellow-300' : 'text-white'; ?> hover:text-yellow-300 transition-colors">
+            <i class="fas fa-users text-lg mb-1"></i>
+            <span class="text-xs"><?php echo __('Users'); ?></span>
+        </a>
+        <?php endif; ?>
     </div>
 
     <!-- Mobile Submenu Popup -->
@@ -826,10 +953,7 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
     </div>
     <!-- Edit Modal (hidden) -->
     <div id="edit-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 items-center justify-center">
-        <div id="edit-modal-content" class="bg-white max-w-3xl w-11/12 mx-auto rounded-lg p-6 relative">
-            <button onclick="closeEditModal()" class="absolute right-3 top-3 text-gray-600">&times;</button>
-            <div id="edit-modal-body">Loading…</div>
-        </div>
+        
     </div>
     <!-- Add Product Panel -->
     <div id="add-product-panel" class="fixed top-0 right-0 h-full w-full md:w-96 bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-50 overflow-y-auto">
@@ -917,8 +1041,26 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
         </div>
     </div>
 
+    <!-- Edit Product Panel -->
+    <div id="edit-product-panel" class="fixed top-0 right-0 h-full w-full md:w-96 bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-50 overflow-y-auto">
+        <div class="p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold text-gray-900"><?php echo __('កែប្រែផលិតផល'); ?></h2>
+                <button id="close-edit-panel-btn" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+            </div>
+            <div id="edit-product-content"></div>
+        </div>
+    </div>
+
     <!-- Overlay -->
     <div id="panel-overlay" class="fixed inset-0 bg-black bg-opacity-50 hidden z-40"></div>
+
+    <!-- PWA Install Button -->
+    <div id="pwa-install-btn" class="fixed bottom-4 right-4 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white px-6 py-3 rounded-full shadow-2xl hidden z-50 transition-all duration-300 transform hover:scale-105 animate-pulse">
+        <i class="fas fa-mobile-alt mr-2"></i> Install App
+        <div class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">!</div>
+    </div>
+
     <script>
     // expose exchange rate to JS
     window.EXCHANGE_RATE = <?php echo json_encode((float)($exchangeRate ?? 4000)); ?>;
@@ -960,6 +1102,9 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
                 </a>
                 <a href="?action=shift_report" class="block text-gray-200 px-4 py-3 rounded-lg hover:bg-indigo-700 transition-colors <?php echo ($currentAction=='shift_report') ? 'bg-indigo-700 text-white' : ''; ?>">
                     <i class="fas fa-chart-line mr-2"></i> <?php echo __('Shift Report'); ?>
+                </a>
+                <a href="?action=shift_close_receipt" target="_blank" class="block text-gray-200 px-4 py-3 rounded-lg hover:bg-indigo-700 transition-colors <?php echo ($currentAction=='shift_close_receipt') ? 'bg-indigo-700 text-white' : ''; ?>">
+                    <i class="fas fa-receipt mr-2"></i> <?php echo __('Shift Close Receipt'); ?>
                 </a>
             `;
         } else if (submenuType === 'inventory-submenu') {
@@ -1071,8 +1216,16 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
             if (closeBtn) {
                 closeBtn.addEventListener('click', closePanel);
             }
-            if (overlay) {
-                overlay.addEventListener('click', closePanel);
+            const editPanel = document.getElementById('edit-product-panel');
+            const closeEditBtn = document.getElementById('close-edit-panel-btn');
+
+            function closeEditPanel() {
+                if (editPanel) editPanel.classList.add('translate-x-full');
+                if (overlay) overlay.classList.add('hidden');
+            }
+
+            if (closeEditBtn) {
+                closeEditBtn.addEventListener('click', closeEditPanel);
             }
 
             // Panel Stock buttons

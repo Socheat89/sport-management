@@ -9,6 +9,13 @@ class Database {
             die("Connection failed: " . $this->conn->connect_error);
         }
         $this->conn->set_charset('utf8mb4');
+        // Set MySQL session timezone. Shared hosts often lack named timezone tables; use fixed offset UTC+7 (Cambodia) to avoid fatal errors.
+        try {
+            // Prefer offset for maximum compatibility
+            $this->conn->query("SET time_zone = '+07:00'");
+        } catch (Throwable $e) {
+            // Silently ignore; server will fall back to its default time zone.
+        }
     }
 
     public static function getInstance() {

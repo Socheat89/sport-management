@@ -110,16 +110,45 @@ class POSController {
                 $shiftModel->close($shiftId, $closedBy);
                 // Calculate net cash
                 $db = Database::getInstance()->getConnection();
-                $stmt = $db->prepare("SELECT SUM(price * quantity) as total_sales FROM transactions WHERE shift_id = ?");
-                $stmt->bind_param("i", $shiftId);
+                $openedAt = $_SESSION['pos_shift']['opened_at'];
+                $cashierName = $_SESSION['pos_shift']['cashier_name'];
+                $stmt = $db->prepare("SELECT SUM(price * quantity) as total_sales FROM transactions WHERE shift_id = ? OR (shift_id IS NULL AND date >= ? AND seller_name = ?)");
+                $stmt->bind_param("iss", $shiftId, $openedAt, $cashierName);
                 $stmt->execute();
                 $result = $stmt->get_result();
                 $row = $result->fetch_assoc();
-                $totalSales = $row['total_sales'] ?? 0;
+                $totalSales = (float)($row['total_sales'] ?? 0);
+                // Add table sales
+                $stmt2 = $db->prepare("SELECT SUM(total_price) as total FROM table_sales WHERE processed_by = ? AND stop_time >= ?");
+                $stmt2->bind_param("ss", $cashierName, $openedAt);
+                $stmt2->execute();
+                $result2 = $stmt2->get_result();
+                $row2 = $result2->fetch_assoc();
+                $tableSales = (float)($row2['total'] ?? 0);
+                $totalSales += $tableSales;
                 $totalSpent = 0; // For now, no expenses
-                $startingCash = $_SESSION['pos_shift']['starting_cash'];
+                $startingCash = (float)$_SESSION['pos_shift']['starting_cash'];
                 $netCash = $startingCash + $totalSales - $totalSpent;
                 $_SESSION['last_closing_cash'] = $netCash;
+                $duration_seconds = time() - $_SESSION['pos_shift']['opened_at_timestamp'];
+                // Store summary data in db
+                $stmt3 = $db->prepare("UPDATE shifts SET total_sales = ?, total_spent = ?, net_cash = ?, duration_seconds = ? WHERE id = ?");
+                $stmt3->bind_param("dddii", $totalSales, $totalSpent, $netCash, $duration_seconds, $shiftId);
+                $stmt3->execute();
+
+                // Telegram Notification for Shift Close
+                $durationFormatted = gmdate('H:i:s', $duration_seconds);
+                // Telegram Notification for Shift Close
+                $durationFormatted = gmdate('H:i:s', $duration_seconds);
+                $variables = [
+                    'cashier_name' => $closedBy ?: 'Unknown',
+                    'total_sales' => number_format($totalSales, 2),
+                    'duration' => $durationFormatted,
+                    'net_cash' => number_format($netCash, 2)
+                ];
+                $default = "🏁 <b>បិទវេនការងារ</b>\n👤 អ្នកបិទវេន: {cashier_name}\n💵 លក់បានសរុប: {total_sales} USD\n⏱️ រយៈពេលវេន: {duration}\n💰 សាច់ប្រាក់ក្នុងថត: {net_cash} USD";
+                TelegramHelper::sendTemplated('shift', $variables, $default);
+
                 // Unset shift
                 unset($_SESSION['pos_shift']);
                 echo json_encode(['success' => true]);
@@ -151,8 +180,8 @@ class POSController {
             $duration = gmdate('H:i:s', time() - $openedTimestamp);
             require_once __DIR__ . '/../models/Database.php';
             $db = Database::getInstance()->getConnection();
-            $stmt = $db->prepare("SELECT t.*, p.name as product_name FROM transactions t LEFT JOIN products p ON t.product_id = p.id WHERE (t.shift_id = ? OR (t.shift_id IS NULL AND t.date >= ? AND t.seller_name = ?)) ORDER BY t.date DESC");
-            $stmt->bind_param("iss", $shiftId, $openedAt, $cashierName);
+            $stmt = $db->prepare("SELECT t.*, p.name as product_name FROM transactions t LEFT JOIN products p ON t.product_id = p.id WHERE t.shift_id = ? ORDER BY t.date DESC");
+            $stmt->bind_param("i", $shiftId);
             $stmt->execute();
             $result = $stmt->get_result();
             $transactions = $result->fetch_all(MYSQLI_ASSOC);
@@ -171,10 +200,18 @@ class POSController {
             
             $totalSales = 0;
             foreach ($transactions as $t) {
-                $totalSales += $t['price'] * $t['quantity'];
+                $totalSales += (float)$t['price'] * (int)$t['quantity'];
             }
+            // Add table sales
+            $stmt2 = $db->prepare("SELECT SUM(total_price) as total FROM table_sales WHERE processed_by = ? AND stop_time >= ?");
+            $stmt2->bind_param("ss", $cashierName, $openedAt);
+            $stmt2->execute();
+            $result2 = $stmt2->get_result();
+            $row2 = $result2->fetch_assoc();
+            $tableSales = (float)($row2['total'] ?? 0);
+            $totalSales += $tableSales;
             $totalSpent = 0; // For now, no expenses tracked
-            $startingCash = $openShift['starting_cash'];
+            $startingCash = (float)$openShift['starting_cash'];
             $startingCurrency = $openShift['starting_currency'];
             echo json_encode([
                 'success' => true,
@@ -204,15 +241,8 @@ class POSController {
                 echo json_encode(['success' => false, 'message' => 'No items or no shift opened']);
                 exit;
             }
-            if ($tableId <= 0 || $receiptNumber <= 0 || $receiptNumber > 3) {
-                echo json_encode(['success' => false, 'message' => 'Please select valid table and receipt number (1-3)']);
-                exit;
-            }
-            require_once __DIR__ . '/../models/GameTable.php';
-            $tableModel = new GameTable();
-            $table = $tableModel->getById($tableId);
-            if (!$table) {
-                echo json_encode(['success' => false, 'message' => 'Invalid table selected']);
+            if ($tableId > 0 && ($receiptNumber <= 0 || $receiptNumber > 3)) {
+                echo json_encode(['success' => false, 'message' => 'Please select valid receipt number (1-3)']);
                 exit;
             }
             $transactionModel = new Transaction();
@@ -227,7 +257,7 @@ class POSController {
                 }
             }
             foreach ($items as $item) {
-                $result = $transactionModel->sell($item['id'], $item['qty'], $item['price'], $sellerName, $shiftId, $tableId, $receiptNumber);
+                $result = $transactionModel->sell($item['id'], $item['qty'], $item['price'], $sellerName, $shiftId, $tableId > 0 ? $tableId : null, $receiptNumber > 0 ? $receiptNumber : null);
                 if ($result !== true) {
                     echo json_encode(['success' => false, 'message' => 'ការទូទាត់បរាជ័យ: ' . $result]);
                     exit;

@@ -32,7 +32,7 @@ $userName = $_SESSION['user']['username'] ?? '';
 </style>
 
 <?php if (!$shiftOpened): ?>
-<div class="flex items-center justify-center min-h-screen bg-gray-100">
+<div class="flex flex-col items-center justify-center min-h-screen bg-gray-100 space-y-8">
     <div class="bg-white p-8 rounded-lg shadow-lg max-w-md w-full">
         <h2 class="text-3xl font-bold mb-6 text-center"><?php echo __('Open Shift'); ?></h2>
         <form id="shift-form" action="?action=open_shift" method="post">
@@ -65,24 +65,40 @@ $userName = $_SESSION['user']['username'] ?? '';
             </div>
             <button type="submit" class="w-full bg-green-500 hover:bg-green-600 text-white px-6 py-3 rounded-lg font-semibold transition-colors">Open Shift</button>
         </form>
-
-        <?php if (!empty($closedShifts)): ?>
-        <div class="mt-8">
-            <h3 class="text-xl font-bold mb-4 text-center text-gray-800">Today's Closed Shifts</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <?php foreach ($closedShifts as $shift): ?>
-                    <?php if ($userRole === 'pos' && $shift['cashier_id'] == $userId) continue; // Skip own shift if POS ?>
-                    <div class="bg-white p-4 rounded-lg shadow-md border border-gray-200">
-                        <h4 class="text-lg font-semibold text-gray-800"><?php echo htmlspecialchars($shift['cashier_name']); ?></h4>
-                        <p class="text-gray-600">Total Sales: ៛ <?php echo number_format($shift['total_sales'], 0); ?></p>
-                        <p class="text-sm text-gray-500">Duration: <?php echo gmdate('H:i:s', $shift['duration_seconds'] ?? 0); ?></p>
-                        <p class="text-sm text-gray-500">Closed by: <?php echo htmlspecialchars($shift['closed_by'] ?? 'N/A'); ?></p>
-                    </div>
-                <?php endforeach; ?>
-            </div>
-        </div>
-        <?php endif; ?>
     </div>
+
+    <?php if (!empty($closedShifts)): ?>
+    <div class="bg-white p-8 rounded-lg shadow-lg max-w-4xl w-full">
+        <h3 class="text-2xl font-bold mb-6 text-center text-gray-800 bg-gradient-to-r from-blue-500 to-purple-600 bg-clip-text text-transparent">Today's Closed Shifts</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <?php foreach ($closedShifts as $shift): ?>
+                <?php if ($userRole === 'pos' && $shift['cashier_id'] != $userId) continue; // Show only own shift for POS users ?>
+                <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-200 hover:shadow-xl transition-all duration-300 hover:border-blue-300">
+                    <div class="flex items-center mb-4">
+                        <div class="w-12 h-12 bg-gradient-to-r from-green-400 to-blue-500 rounded-full flex items-center justify-center text-white font-bold text-lg mr-4">
+                            <?php echo substr(htmlspecialchars($shift['cashier_name']), 0, 1); ?>
+                        </div>
+                        <h4 class="text-xl font-semibold text-gray-800"><?php echo htmlspecialchars($shift['cashier_name']); ?></h4>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-600 font-medium">Total Sales:</span>
+                            <span class="text-green-600 font-bold text-lg">៛ <?php echo number_format(floor(($shift['total_sales'] * $exchangeRate) / 100) * 100, 0); ?></span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-500 text-sm">Duration:</span>
+                            <span class="text-gray-700 font-medium"><?php echo floor($shift['duration_seconds'] / 60); ?> minutes</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-500 text-sm">Closed by:</span>
+                            <span class="text-gray-700 font-medium"><?php echo htmlspecialchars($shift['closed_by'] ?? 'N/A'); ?></span>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php endif; ?>
 </div>
 <?php else: ?>
 
@@ -333,13 +349,13 @@ $userName = $_SESSION['user']['username'] ?? '';
     </div>
 </div>
 
-<!-- Receipt Modal -->
-<div id="receipt-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-    <div class="bg-white p-6 rounded-lg mx-auto max-w-md w-full">
-        <div id="receipt-content"></div>
-        <div class="flex justify-end gap-4 mt-4">
-            <button id="receipt-print-btn" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-semibold transition-colors"><?php echo __('Print'); ?></button>
-            <button id="receipt-cancel-btn" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-semibold transition-colors"><?php echo __('Cancel'); ?></button>
+<!-- Payment Modal -->
+<div id="payment-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50">
+    <div class="bg-white p-8 w-full h-full overflow-y-auto">
+        <div id="payment-content"></div>
+        <div class="flex justify-end gap-4 mt-6">
+            <button id="payment-confirm-btn" class="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white px-6 py-3 rounded-lg font-semibold transition-all duration-300 shadow-md hover:shadow-lg">បង់ប្រាក់</button>
+            <button id="payment-cancel-btn" class="bg-gradient-to-r from-gray-500 to-gray-600 hover:from-gray-600 hover:to-gray-700 text-white px-6 py-3 rounded-lg font-semibold transition-all duration-300 shadow-md hover:shadow-lg">បោះបង់</button>
         </div>
     </div>
 </div>
@@ -724,7 +740,8 @@ var shiftOpened;
             }
         });
 
-        document.getElementById('pos-clear-btn').addEventListener('click', function(){ 
+        var posClearBtn = document.getElementById('pos-clear-btn');
+        if (posClearBtn) posClearBtn.addEventListener('click', function(){ 
             // Restore stock for all items in cart
             cart.forEach(function(item){
                 if (products[item.id]) {
@@ -736,10 +753,11 @@ var shiftOpened;
             renderCart(); 
         });
 
-        document.getElementById('pos-pay-btn').addEventListener('click', function(){
+        var posPayBtn = document.getElementById('pos-pay-btn');
+        if (posPayBtn) posPayBtn.addEventListener('click', function(){
             if (cart.length === 0) { showToast(cartEmptyText, 'warning'); return; }
-            // Show receipt modal
-            showReceiptModal();
+            // Show payment modal
+            showPaymentModal();
         });
 
         function showReceiptModal() {
@@ -811,29 +829,184 @@ var shiftOpened;
             modal.classList.remove('hidden');
         }
 
-        document.getElementById('receipt-print-btn').addEventListener('click', function(){
-            var tableSelect = document.getElementById('table-select');
-            var receiptSelect = document.getElementById('receipt-select');
-            if (!tableSelect.value || !receiptSelect.value) {
-                showToast('Please select table and receipt number', 'warning');
+        function showPaymentModal() {
+            var modal = document.getElementById('payment-modal');
+            var content = document.getElementById('payment-content');
+            var dateStr = '<?php echo addslashes($currentTime); ?>';
+            var storeName = '<?php echo htmlspecialchars($_SESSION['site_name'] ?? 'Sport Management'); ?>';
+            var cashierName = '<?php echo htmlspecialchars($_SESSION['pos_shift']['cashier_name'] ?? 'N/A'); ?>';
+            var logoHtml = '<?php 
+                $imgSrc = null;
+                if (class_exists('Setting')) {
+                    $settingModel = new Setting();
+                    $logo = $settingModel->getLogo();
+                    if ($logo && !empty($logo['data'])) {
+                        $imgSrc = 'data:' . ($logo['mime'] ?? 'image/png') . ';base64,' . base64_encode($logo['data']);
+                    }
+                }
+                if ($imgSrc) {
+                    echo '<img src="' . htmlspecialchars($imgSrc) . '" alt="Logo" class="w-16 h-16 mx-auto mb-4 rounded-full shadow-lg">';
+                } else {
+                    echo '<i class="fas fa-futbol text-4xl text-center mb-4 text-blue-500"></i>';
+                }
+            ?>';
+            content.innerHTML = `
+                <div class="text-center bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-lg mb-6 border border-blue-200">
+                    ${logoHtml}
+                    <h1 class="text-2xl font-bold text-gray-800 mb-2">${storeName}</h1>
+                    <p class="text-sm text-gray-600 mb-1">ការបញ្ជាក់ការបង់ប្រាក់</p>
+                    <p class="text-sm text-gray-600 mb-1">អ្នកលក់: <span class="font-medium">${cashierName}</span></p>
+                    <p class="text-sm text-gray-600">កាលបរិច្ឆេទ: <span class="font-medium">${dateStr}</span></p>
+                </div>
+                <div class="mb-6">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                            <label class="block text-lg font-semibold text-gray-800 mb-3">តារាងដែលបានចុចបញ្ជប់</label>
+                            <button id="toggle-available" class="mb-3 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">Undisable</button>
+                            <div class="space-y-3 max-h-40 overflow-y-auto">
+                                <?php 
+                                $unselectedTables = array_filter($tables, function($table) {
+                                    return $table['status'] === 'available';
+                                });
+                                foreach ($unselectedTables as $table): 
+                                ?>
+                                    <label class="flex items-center p-3 bg-white border border-gray-300 rounded-lg hover:bg-blue-50 hover:border-blue-300 cursor-pointer transition-colors">
+                                        <input type="checkbox" name="table-checkbox" value="<?php echo $table['id']; ?>" class="mr-3 text-blue-600 focus:ring-blue-500" disabled>
+                                        <span class="text-gray-700 font-medium"><?php echo htmlspecialchars($table['name'] . ' (' . ($table['table_number'] ?: $table['id']) . ')'); ?><span class="selected-text"></span></span>
+                                    </label>
+                                <?php endforeach; ?>
+                                <?php if (empty($unselectedTables)): ?>
+                                    <p class="text-gray-500 text-sm">មិនមានតារាងទំនេរទេ។</p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                            <label class="block text-lg font-semibold text-gray-800 mb-3">ជ្រើសរើសបង្កាន់ដៃ:</label>
+                            <div class="space-y-3">
+                                <label class="flex items-center p-3 bg-white border border-gray-300 rounded-lg hover:bg-blue-50 hover:border-blue-300 cursor-pointer transition-colors">
+                                    <input type="checkbox" name="receipt-checkbox" value="1" class="mr-3 text-blue-600 focus:ring-blue-500"> 
+                                    <span class="text-gray-700 font-medium">បង្កាន់ដៃ 1</span>
+                                </label>
+                                <label class="flex items-center p-3 bg-white border border-gray-300 rounded-lg hover:bg-blue-50 hover:border-blue-300 cursor-pointer transition-colors">
+                                    <input type="checkbox" name="receipt-checkbox" value="2" class="mr-3 text-blue-600 focus:ring-blue-500"> 
+                                    <span class="text-gray-700 font-medium">បង្កាន់ដៃ 2</span>
+                                </label>
+                                <label class="flex items-center p-3 bg-white border border-gray-300 rounded-lg hover:bg-blue-50 hover:border-blue-300 cursor-pointer transition-colors">
+                                    <input type="checkbox" name="receipt-checkbox" value="3" class="mr-3 text-blue-600 focus:ring-blue-500"> 
+                                    <span class="text-gray-700 font-medium">បង្កាន់ដៃ 3</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                            <label class="block text-lg font-semibold text-gray-800 mb-3">តារាងដែលបានជ្រើសរើស (បានកក់/កំពុងដំណើរការ):</label>
+                            <div class="space-y-3 max-h-40 overflow-y-auto">
+                                <?php 
+                                $selectedTables = array_filter($tables, function($table) {
+                                    return in_array($table['status'], ['booked', 'running']);
+                                });
+                                foreach ($selectedTables as $table): 
+                                ?>
+                                    <label class="flex items-center p-3 bg-green-50 border border-green-300 rounded-lg hover:bg-green-100 hover:border-green-400 cursor-pointer transition-colors">
+                                        <input type="checkbox" name="table-checkbox" value="<?php echo $table['id']; ?>" class="mr-3 text-green-600 focus:ring-green-500">
+                                        <span class="text-gray-700 font-medium"><?php echo htmlspecialchars($table['name'] . ' (' . ($table['table_number'] ?: $table['id']) . ') - ' . ucfirst($table['status'])); ?><span class="selected-text"></span></span>
+                                    </label>
+                                <?php endforeach; ?>
+                                <?php if (empty($selectedTables)): ?>
+                                    <p class="text-gray-500 text-sm">មិនមានតារាងដែលបានជ្រើសរើសទេ។</p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+                        <h3 class="text-lg font-bold text-gray-800 mb-4">ទំនិញដែលបានទិញ:</h3>
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-100">
+                                <tr>
+                                    <th class="text-left py-2 px-3 font-semibold text-gray-700">ទំនិញ</th>
+                                    <th class="text-right py-2 px-3 font-semibold text-gray-700">តម្លៃ</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200">
+            `;
+            cart.forEach(function(item){
+                content.innerHTML += `
+                                <tr class="hover:bg-gray-50">
+                                    <td class="py-2 px-3 text-gray-800">${item.name} x ${item.qty}${item.discount > 0 ? ' (' + item.discount + '% off)' : ''}</td>
+                                    <td class="py-2 px-3 text-right font-medium text-gray-900">៛ ${Math.round(((item.price * (1 - (item.discount || 0)/100) * item.qty) * window.EXCHANGE_RATE) / 100) * 100}</td>
+                                </tr>
+                `;
+            });
+            content.innerHTML += `
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-6 bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-lg border border-green-200">
+                        <div class="flex justify-between items-center">
+                            <span class="text-xl font-bold text-gray-800">សរុប:</span>
+                            <span class="text-2xl font-bold text-green-600">៛ ${document.getElementById('pos-total-amount-riel').textContent}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+            // Make receipt checkboxes behave as radio buttons
+            document.querySelectorAll('input[name="receipt-checkbox"]').forEach(cb => {
+                cb.addEventListener('change', function(){
+                    if (this.checked) {
+                        document.querySelectorAll('input[name="receipt-checkbox"]').forEach(other => {
+                            if (other !== this) other.checked = false;
+                        });
+                    }
+                });
+            });
+            // Update selected text for table checkboxes
+            document.querySelectorAll('input[name="table-checkbox"]').forEach(cb => {
+                cb.addEventListener('change', function(){
+                    var span = this.closest('label').querySelector('.selected-text');
+                    if (this.checked) {
+                        span.textContent = ' - បានជ្រើសរើស';
+                    } else {
+                        span.textContent = '';
+                    }
+                });
+            });
+            // Toggle available tables
+            var toggleBtn = document.getElementById('toggle-available');
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', function(){
+                    var checkboxes = document.querySelectorAll('input[name="table-checkbox"][disabled]');
+                    checkboxes.forEach(cb => {
+                        cb.disabled = !cb.disabled;
+                    });
+                    this.textContent = this.textContent === 'Undisable' ? 'Disable' : 'Undisable';
+                });
+            }
+        }
+
+        var paymentConfirmBtn = document.getElementById('payment-confirm-btn');
+        if (paymentConfirmBtn) paymentConfirmBtn.addEventListener('click', function(){
+            var tableCheckboxes = document.querySelectorAll('input[name="table-checkbox"]:checked');
+            var receiptCheckboxes = document.querySelectorAll('input[name="receipt-checkbox"]:checked');
+            var tableId = tableCheckboxes.length > 0 ? tableCheckboxes[0].value : null;
+            var receiptNumber = receiptCheckboxes.length > 0 ? receiptCheckboxes[0].value : null;
+            if (!tableId || !receiptNumber) {
+                showToast('សូមជ្រើសរើសតារាង និងលេខបង្កាន់ដៃ', 'warning');
                 return;
             }
-            // Send checkout
+            // Checkout
             fetch('?action=checkout', {
                 method: 'POST',
                 headers: {'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
                 body: JSON.stringify({
                     items: cart.map(function(i){ return {id: i.id, qty: i.qty, price: i.price * (1 - (i.discount || 0)/100), discount: i.discount || 0}; }),
-                    table_id: document.getElementById('table-select').value || null,
-                    receipt_number: document.getElementById('receipt-select').value || null
+                    table_id: tableId,
+                    receipt_number: receiptNumber
                 })
             }).then(function(r){ return r.json(); }).then(function(data){
                 if (data && data.success) {
-                    window.print();
                     showToast(paymentSuccessfulText, 'success');
                     cart = []; renderCart();
-                    document.getElementById('receipt-modal').classList.add('hidden');
-                    // optional: refresh page to update stocks/transactions
+                    document.getElementById('payment-modal').classList.add('hidden');
                     setTimeout(function(){ window.location.reload(); }, 1000);
                 } else {
                     showToast(paymentFailedText, 'error');
@@ -841,16 +1014,19 @@ var shiftOpened;
             }).catch(function(){ showToast(requestFailedText, 'error'); });
         });
 
-        document.getElementById('receipt-cancel-btn').addEventListener('click', function(){
-            document.getElementById('receipt-modal').classList.add('hidden');
+        var paymentCancelBtn = document.getElementById('payment-cancel-btn');
+        if (paymentCancelBtn) paymentCancelBtn.addEventListener('click', function(){
+            document.getElementById('payment-modal').classList.add('hidden');
         });
 
-        document.getElementById('qr-confirm-btn').addEventListener('click', function(){
+        var qrConfirmBtn = document.getElementById('qr-confirm-btn');
+        if (qrConfirmBtn) qrConfirmBtn.addEventListener('click', function(){
             localStorage.setItem('confirm_payment', 'true');
             document.getElementById('qr-modal').classList.add('hidden');
         });
 
-        document.getElementById('qr-cancel-btn').addEventListener('click', function(){
+        var qrCancelBtn = document.getElementById('qr-cancel-btn');
+        if (qrCancelBtn) qrCancelBtn.addEventListener('click', function(){
             document.getElementById('qr-modal').classList.add('hidden');
         });
 
@@ -883,14 +1059,16 @@ var shiftOpened;
         // Size select
         var sizeSelect = document.getElementById('size-select');
         var currentSize = localStorage.getItem('posCardSize') || 'medium';
-        sizeSelect.value = currentSize;
-        applySize(currentSize);
+        if (sizeSelect) {
+            sizeSelect.value = currentSize;
+            applySize(currentSize);
 
-        sizeSelect.addEventListener('change', function() {
-            var size = this.value;
-            localStorage.setItem('posCardSize', size);
-            applySize(size);
-        });
+            sizeSelect.addEventListener('change', function() {
+                var size = this.value;
+                localStorage.setItem('posCardSize', size);
+                applySize(size);
+            });
+        }
 
         function applySize(size) {
             var grid = document.getElementById('products-grid');
@@ -952,19 +1130,22 @@ var shiftOpened;
         });
 
         // Search input (live search)
-        document.getElementById('product-search').addEventListener('input', function() {
+        var productSearch = document.getElementById('product-search');
+        if (productSearch) productSearch.addEventListener('input', function() {
             currentSearch = this.value.trim();
             applyFilters();
         });
 
         // Search button (additional trigger)
-        document.getElementById('search-btn').addEventListener('click', function() {
+        var searchBtn = document.getElementById('search-btn');
+        if (searchBtn) searchBtn.addEventListener('click', function() {
             currentSearch = document.getElementById('product-search').value.trim();
             applyFilters();
         });
 
         // Clear search button
-        document.getElementById('clear-search').addEventListener('click', function() {
+        var clearSearch = document.getElementById('clear-search');
+        if (clearSearch) clearSearch.addEventListener('click', function() {
             document.getElementById('product-search').value = '';
             currentSearch = '';
             applyFilters();
@@ -1062,15 +1243,21 @@ var shiftOpened;
         }).then(function(r) { return r.json(); }).then(function(data) {
             if (data.success) {
                 var content = document.getElementById('shift-summary-content');
+                var startingCashDisplay = Math.floor((data.starting_currency === 'usd' ? (data.starting_cash * window.EXCHANGE_RATE) : data.starting_cash) / 100) * 100;
+                var totalSalesDisplay = data.transactions.reduce(function(sum, t) {
+                    return sum + Math.floor((t.price * t.quantity * window.EXCHANGE_RATE) / 100) * 100;
+                }, 0);
+                var totalSpentDisplay = Math.floor((data.total_spent * window.EXCHANGE_RATE) / 100) * 100;
+                var netCashDisplay = Math.floor((startingCashDisplay + totalSalesDisplay - totalSpentDisplay) / 100) * 100;
                 content.innerHTML = `
-                    <p><strong>${startingCashText}</strong> ${data.starting_currency === 'usd' ? '$' : '៛'} ${data.starting_cash}</p>
-                    <p><strong>${totalSalesText}</strong> ៛ ${data.total_sales}</p>
-                    <p><strong>${totalSpentText}</strong> ៛ ${data.total_spent}</p>
-                    <p><strong>${netCashText}</strong> ${data.starting_currency === 'usd' ? '$' : '៛'} ${data.starting_cash + data.total_sales - data.total_spent}</p>
+                    <p><strong>${startingCashText}</strong> ៛ ${startingCashDisplay}</p>
+                    <p><strong>${totalSalesText}</strong> ៛ ${totalSalesDisplay}</p>
+                    <p><strong>${totalSpentText}</strong> ៛ ${totalSpentDisplay}</p>
+                    <p><strong>${netCashText}</strong> ៛ ${netCashDisplay}</p>
                     <p><strong>Duration:</strong> ${data.duration}</p>
                     <h3 class="mt-4 mb-2 font-bold">${transactionsText} (${data.transactions.length}):</h3>
                     <ul class="max-h-40 overflow-y-auto text-sm">
-                        ${data.transactions.map(function(t) { return `<li>${t.date} - ${t.product_name || 'Unknown'} (${t.product_id}) x ${t.quantity} - ៛ ${t.price * t.quantity}</li>`; }).join('')}
+                        ${data.transactions.map(function(t) { return `<li>${t.date} - ${t.product_name || 'Unknown'} (${t.product_id}) x ${t.quantity} - ៛ ${Math.floor((t.price * t.quantity * window.EXCHANGE_RATE) / 100) * 100}</li>`; }).join('')}
                     </ul>
                 `;
                 // Replace duration with current timer display
@@ -1229,7 +1416,8 @@ var shiftOpened;
     }
 
     // QR Upload form
-    document.getElementById('qr-upload-form').addEventListener('submit', function(e) {
+    var qrUploadForm = document.getElementById('qr-upload-form');
+    if (qrUploadForm) qrUploadForm.addEventListener('submit', function(e) {
         e.preventDefault();
         var formData = new FormData(this);
         fetch('?action=upload_qr', {
@@ -1246,7 +1434,8 @@ var shiftOpened;
         }).catch(() => showToast('Request failed', 'error'));
     });
 
-    document.getElementById('qr-upload-cancel').addEventListener('click', function() {
+    var qrUploadCancel = document.getElementById('qr-upload-cancel');
+    if (qrUploadCancel) qrUploadCancel.addEventListener('click', function() {
         document.getElementById('qr-upload-modal').classList.add('hidden');
     });
 

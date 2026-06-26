@@ -26,6 +26,10 @@ class Product {
             FOREIGN KEY (`category_id`) REFERENCES `categories`(`id`) ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         $this->db->query($sql);
+        
+        // Ensure columns exist in case table was created without them
+        $this->db->query("ALTER TABLE products ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+        $this->db->query("ALTER TABLE products ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP");
     }
 
     public function getAll() {
@@ -68,9 +72,23 @@ class Product {
     }
 
     public function create($name, $stock = 0, $image = '', $imageData = null, $mimeType = null, $price = 0, $discount = 0, $is_active = 1, $category_id = null) {
-        $stmt = $this->db->prepare("INSERT INTO products (name, stock, image, image_data, mime_type, price, discount, is_active, category_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO products (name, stock, image, image_data, mime_type, price, discount, is_active, category_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
         $stmt->bind_param("sisssddii", $name, $stock, $image, $imageData, $mimeType, $price, $discount, $is_active, $category_id);
-        return $stmt->execute();
+        if ($stmt->execute()) {
+            $insertId = $this->db->insert_id;
+            if ($insertId > 0 && $stock > 0) {
+                // Log initial stock as stock-in
+                if (file_exists(__DIR__ . '/StockMovement.php')) {
+                    require_once __DIR__ . '/StockMovement.php';
+                    $sm = new StockMovement();
+                    $user = $_SESSION['user']['username'] ?? null;
+                    $sm->create($insertId, 'in', intval($stock), 'Initial stock on create', $user);
+                }
+            }
+            return $insertId;
+        } else {
+            return false;
+        }
     }
 
     public function update($id, $name, $stock, $image, $imageData, $mimeType, $price, $discount, $is_active, $category_id = null) {

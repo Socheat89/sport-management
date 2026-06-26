@@ -47,13 +47,27 @@
             <tbody>
                 <?php foreach ($tableSales as $sale): ?>
                     <tr class="border-b">
-                        <td class="px-4 py-2"><?php echo date('d-m-Y g:i A', strtotime($sale['start_time'])); ?></td>
-                        <td class="px-4 py-2"><?php echo date('d-m-Y g:i A', strtotime($sale['stop_time'])); ?></td>
+                            <td class="px-4 py-2"><?php echo formatDisplayDateTime($sale['start_time'], $sale['created_at'] ?? null, 'd-m-Y g:i A'); ?></td>
+                            <td class="px-4 py-2"><?php echo formatDisplayDateTime($sale['stop_time'], $sale['created_at'] ?? null, 'd-m-Y g:i A'); ?></td>
                         <td class="px-4 py-2"><?php echo htmlspecialchars($sale['table_name']); ?> (<?php echo $sale['table_id']; ?>)</td>
                         <td class="px-4 py-2"><?php echo htmlspecialchars($sale['sport_type']); ?></td>
                         <td class="px-4 py-2"><?php echo htmlspecialchars($sale['day_type']); ?></td>
                         <td class="px-4 py-2"><?php echo $sale['duration_minutes']; ?></td>
-                        <td class="px-4 py-2">$<?php echo number_format($sale['price_per_hour'], 2); ?></td>
+                        <td class="px-4 py-2">
+                            <?php
+                                // Prefer DB-stored `price_per_hour` when available.
+                                if (isset($sale['price_per_hour']) && $sale['price_per_hour'] !== null && $sale['price_per_hour'] !== '') {
+                                    echo '$' . number_format(floatval($sale['price_per_hour']), 2);
+                                } elseif (isset($sale['original_price']) && floatval($sale['original_price']) > 0 && intval($sale['duration_minutes']) > 0) {
+                                    // Fallback: compute per-hour from DB's original_price and duration
+                                    $mins = intval($sale['duration_minutes']);
+                                    $pph = floatval($sale['original_price']) / ($mins / 60.0);
+                                    echo '$' . number_format($pph, 2);
+                                } else {
+                                    echo '-';
+                                }
+                            ?>
+                        </td>
                         <td class="px-4 py-2">$<?php echo number_format($sale['total_price'], 2); ?></td>
                         <td class="px-4 py-2"><?php echo htmlspecialchars($sale['processed_by'] ?? 'N/A'); ?></td>
                         <td class="px-4 py-2"><?php echo htmlspecialchars($sale['shift_id'] ?? 'N/A'); ?></td>

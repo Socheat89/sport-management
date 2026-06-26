@@ -5,45 +5,49 @@
 <form method="post" action="?action=edit_product" enctype="multipart/form-data" id="modal_edit_form" class="space-y-4">
     <input type="hidden" name="id" value="<?php echo htmlspecialchars($product['id']); ?>">
     <div>
-        <label class="block text-sm font-medium text-gray-700">Product Name</label>
+        <label class="block text-sm font-medium text-gray-700">ឈ្មោះផលិតផល</label>
         <input class="w-full px-3 py-2 border rounded-lg" type="text" name="name" value="<?php echo htmlspecialchars($product['name']); ?>" required>
     </div>
     <div>
-        <label class="block text-sm font-medium text-gray-700">Stock</label>
-        <input class="w-full px-3 py-2 border rounded-lg" type="number" name="stock" value="<?php echo htmlspecialchars($product['stock']); ?>" min="0" required>
+        <label class="block text-sm font-medium text-gray-700">ស្តុកបច្ចុប្បន្ន</label>
+        <input class="w-full px-3 py-2 border rounded-lg bg-gray-100" type="number" name="current_stock" value="<?php echo htmlspecialchars($product['stock']); ?>" readonly>
     </div>
     <div>
-        <label class="block text-sm font-medium text-gray-700">Category</label>
+        <label class="block text-sm font-medium text-gray-700">បន្ថែមស្តុកថ្មី</label>
+        <input class="w-full px-3 py-2 border rounded-lg" type="number" name="add_stock" value="0" min="0" required>
+    </div>
+    <div>
+        <label class="block text-sm font-medium text-gray-700">ប្រភេទ</label>
         <select name="category_id" class="w-full px-3 py-2 border rounded-lg">
-            <option value="">Select Category</option>
+            <option value="">ជ្រើសប្រភេទ</option>
             <?php foreach ($categories as $category): ?>
                 <option value="<?php echo $category['id']; ?>" <?php echo ($product['category_id'] == $category['id']) ? 'selected' : ''; ?>><?php echo htmlspecialchars($category['name']); ?></option>
             <?php endforeach; ?>
         </select>
     </div>
     <div>
-        <label class="block text-sm font-medium text-gray-700">Image Type</label>
+        <label class="block text-sm font-medium text-gray-700">ប្រភេទរូបភាព</label>
         <select name="image_type" id="modal_image_type_select" class="w-full px-3 py-2 border rounded-lg">
             <option value="url" <?php echo (empty($product['image_data']) && !empty($product['image'])) ? 'selected' : ''; ?>>URL</option>
-            <option value="upload" <?php echo (!empty($product['image_data'])) ? 'selected' : ''; ?>>Upload</option>
+            <option value="upload" <?php echo (!empty($product['image_data'])) ? 'selected' : ''; ?>>ផ្ទុក</option>
         </select>
     </div>
     <div id="modal_image_url_div" class="<?php echo (!empty($product['image_data'])) ? 'hidden' : ''; ?>">
-        <label class="block text-sm font-medium text-gray-700">Image URL</label>
+        <label class="block text-sm font-medium text-gray-700">URL រូបភាព</label>
         <input class="w-full px-3 py-2 border rounded-lg" type="url" name="image_url" value="<?php echo (empty($product['image_data']) && !empty($product['image'])) ? htmlspecialchars($product['image']) : ''; ?>" placeholder="https://example.com/image.jpg">
         <?php if (empty($product['image_data']) && !empty($product['image'])): ?>
-            <p class="text-sm text-gray-500 mt-2">Current URL: <?php echo htmlspecialchars($product['image']); ?></p>
+            <p class="text-sm text-gray-500 mt-2">URL បច្ចុប្បន្ន: <?php echo htmlspecialchars($product['image']); ?></p>
         <?php endif; ?>
     </div>
     <div id="modal_image_upload_div" class="<?php echo (empty($product['image_data'])) ? 'hidden' : ''; ?>">
-        <label class="block text-sm font-medium text-gray-700">Upload Image</label>
+        <label class="block text-sm font-medium text-gray-700">ផ្ទុករូបភាព</label>
         <input class="w-full px-3 py-2 border rounded-lg" type="file" name="image_file" accept="image/*">
         <?php if (!empty($product['image_data'])): ?>
-            <p class="mt-2">Current Image: <img src="data:<?php echo htmlspecialchars($product['mime_type']); ?>;base64,<?php echo base64_encode($product['image_data']); ?>" alt="Current" class="w-12 h-12 object-cover rounded"></p>
+            <p class="mt-2">រូបភាពបច្ចុប្បន្ន: <img src="data:<?php echo htmlspecialchars($product['mime_type']); ?>;base64,<?php echo base64_encode($product['image_data']); ?>" alt="Current" class="w-12 h-12 object-cover rounded"></p>
         <?php endif; ?>
     </div>
     <div>
-        <label class="block text-sm font-medium text-gray-700">Price</label>
+        <label class="block text-sm font-medium text-gray-700">តម្លៃ</label>
         <div class="flex items-center gap-2">
             <?php
             // Show price in Riel by default when editing existing product (inventory list shows Riel).
@@ -65,16 +69,16 @@
         </div>
     </div>
     <div>
-        <label class="block text-sm font-medium text-gray-700">Discount (%)</label>
+        <label class="block text-sm font-medium text-gray-700">បញ្ចុះតម្លៃ (%)</label>
         <input class="w-full px-3 py-2 border rounded-lg" type="number" name="discount" min="0" max="100" value="<?php echo htmlspecialchars($product['discount'] ?? 0); ?>" required>
     </div>
     <div class="flex items-center gap-2">
         <input type="checkbox" name="is_active" id="modal_is_active" <?php echo ($product['is_active'] ?? 1) ? 'checked' : ''; ?> class="h-4 w-4">
-        <label for="modal_is_active" class="text-sm text-gray-700">Is Active</label>
+        <label for="modal_is_active" class="text-sm text-gray-700">សកម្ម</label>
     </div>
     <div class="flex gap-3 items-center">
-        <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded-md">Update</button>
-        <button type="button" onclick="closeEditModal()" class="bg-gray-300 text-gray-800 px-4 py-2 rounded-md">Cancel</button>
+        <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded-md">ធ្វើបច្ចុប្បន្នភាព</button>
+        <button type="button" onclick="closeEditPanel()" class="bg-gray-300 text-gray-800 px-4 py-2 rounded-md">បោះបង់</button>
     </div>
 </form>
 

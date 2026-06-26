@@ -24,8 +24,12 @@ class ReportController {
         $endDate = $_GET['end_date'] ?? '';
         if ($startDate && $endDate) {
             $products = array_filter($products, function($p) use ($startDate, $endDate) {
-                $date = strtotime($p['created_at']);
-                return $date >= strtotime($startDate) && $date <= strtotime($endDate . ' 23:59:59');
+                $createdAt = $p['created_at'] ?? null;
+                if ($createdAt) {
+                    $date = strtotime($createdAt);
+                    return $date >= strtotime($startDate) && $date <= strtotime($endDate . ' 23:59:59');
+                }
+                return false; // Exclude products without creation date
             });
         }
 
@@ -55,6 +59,36 @@ class ReportController {
                     $totalSoldQty += $sold;
                     $totalSalesValue += $sales;
                 }
+            }
+        }
+
+        // Fetch transactions for Stock In/Out tab (stock-out comes from POS sales transactions only)
+        $transactions = [];
+        $stockIoStartDate = $_GET['stock_io_start_date'] ?? $startDate;
+        $stockIoEndDate = $_GET['stock_io_end_date'] ?? $endDate;
+        if (file_exists(__DIR__ . '/../models/Transaction.php')) {
+            require_once __DIR__ . '/../models/Transaction.php';
+            $transactionModel = new Transaction();
+            if ($stockIoStartDate && $stockIoEndDate) {
+                $transactions = $transactionModel->getByDateRange($stockIoStartDate, $stockIoEndDate);
+            } else {
+                // default to recent transactions (last 7 days)
+                $transactions = $transactionModel->getRecent(168);
+            }
+            // Filter to only POS sales (transactions with shift_id not null)
+            $transactions = array_filter($transactions, function($t) {
+                return !empty($t['shift_id']);
+            });
+        }
+        // Fetch stock-in movements
+        $stockIns = [];
+        if (file_exists(__DIR__ . '/../models/StockMovement.php')) {
+            require_once __DIR__ . '/../models/StockMovement.php';
+            $smModel = new StockMovement();
+            if ($stockIoStartDate && $stockIoEndDate) {
+                $stockIns = $smModel->getByDateRange($stockIoStartDate, $stockIoEndDate, 'in');
+            } else {
+                $stockIns = $smModel->getRecent(168, 'in');
             }
         }
 

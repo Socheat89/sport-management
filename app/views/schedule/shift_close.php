@@ -1,5 +1,18 @@
 <?php include __DIR__ . '/../header.php'; ?>
 
+<?php
+require_once __DIR__ . '/../models/Setting.php';
+$setting = new Setting();
+$currency = $setting->getValue('table_booking_currency') ?? 'usd';
+function formatCurrency($amount, $curr) {
+    if ($curr === 'riel') {
+        return '៛' . number_format($amount, 2);
+    } else {
+        return '$' . number_format($amount, 2);
+    }
+}
+?>
+
 <!-- Shift Close Summary -->
 <div class="bg-white p-6 rounded-xl shadow-lg mb-6">
 	<h2 class="text-xl font-bold mb-2 text-gray-800"><?php echo __('Shift Close Report'); ?></h2>
@@ -15,15 +28,15 @@
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
 	<div class="bg-white p-6 rounded-xl shadow-lg">
 		<h3 class="text-lg font-semibold text-gray-800 mb-2"><?php echo __('POS Sales Total'); ?></h3>
-		<p class="text-2xl font-bold text-green-600">$<?php echo number_format($totalPos, 2); ?></p>
+		<p class="text-2xl font-bold text-green-600"><?php echo formatCurrency($totalPos, 'riel'); ?></p>
 	</div>
 	<div class="bg-white p-6 rounded-xl shadow-lg">
 		<h3 class="text-lg font-semibold text-gray-800 mb-2"><?php echo __('Table Sales Total'); ?></h3>
-		<p class="text-2xl font-bold text-blue-600">$<?php echo number_format($totalTable, 2); ?></p>
+		<p class="text-2xl font-bold text-blue-600"><?php echo formatCurrency($totalTable, $currency); ?></p>
 	</div>
 	<div class="bg-white p-6 rounded-xl shadow-lg">
 		<h3 class="text-lg font-semibold text-gray-800 mb-2"><?php echo __('Grand Total'); ?></h3>
-		<p class="text-2xl font-bold text-purple-600">$<?php echo number_format($grandTotal, 2); ?></p>
+		<p class="text-2xl font-bold text-purple-600"><?php echo formatCurrency($grandTotal, $currency); ?></p>
 	</div>
 </div>
 
@@ -52,8 +65,8 @@
 							<td class="px-4 py-2"><?php echo htmlspecialchars($t['receipt_number'] ?? ''); ?></td>
 							<td class="px-4 py-2"><?php echo htmlspecialchars($t['product_name'] ?? 'Unknown'); ?></td>
 							<td class="px-4 py-2"><?php echo intval($t['quantity'] ?? 1); ?></td>
-							<td class="px-4 py-2">$<?php echo number_format(floatval($t['price'] ?? 0), 2); ?></td>
-							<td class="px-4 py-2">$<?php echo number_format((floatval($t['price'] ?? 0) * intval($t['quantity'] ?? 1)), 2); ?></td>
+							<td class="px-4 py-2"><?php echo formatCurrency(floatval($t['price'] ?? 0), 'riel'); ?></td>
+							<td class="px-4 py-2"><?php echo formatCurrency((floatval($t['price'] ?? 0) * intval($t['quantity'] ?? 1)), 'riel'); ?></td>
 							<td class="px-4 py-2"><?php echo htmlspecialchars($t['seller_name'] ?? ''); ?></td>
 							<td class="px-4 py-2"><?php echo htmlspecialchars($t['table_id'] ?? ''); ?></td>
 						</tr>
@@ -90,8 +103,8 @@
 							<td class="px-4 py-2"><?php echo date('d-m-Y g:i A', strtotime($sale['stop_time'] ?? $sale['created_at'] ?? 'now')); ?></td>
 							<td class="px-4 py-2"><?php echo htmlspecialchars($sale['table_name'] ?? ''); ?> (<?php echo intval($sale['table_id'] ?? 0); ?>)</td>
 							<td class="px-4 py-2"><?php echo intval($sale['duration_minutes'] ?? 0); ?></td>
-							<td class="px-4 py-2">$<?php echo number_format(floatval($sale['price_per_hour'] ?? 0), 2); ?></td>
-							<td class="px-4 py-2">$<?php echo number_format(floatval($sale['total_price'] ?? 0), 2); ?></td>
+							<td class="px-4 py-2"><?php echo formatCurrency(floatval($sale['price_per_hour'] ?? 0), $currency); ?></td>
+							<td class="px-4 py-2"><?php echo formatCurrency(floatval($sale['total_price'] ?? 0), $currency); ?></td>
 							<td class="px-4 py-2"><?php echo htmlspecialchars($sale['processed_by'] ?? ''); ?></td>
 						</tr>
 					<?php endforeach; ?>
@@ -102,5 +115,21 @@
 		</table>
 	</div>
 </div>
+
+<!-- Close Shift Button -->
+<?php if (!empty($shift) && !empty($_SESSION['schedule_session'])): ?>
+<div class="bg-white p-6 rounded-xl shadow-lg mt-6">
+	<h2 class="text-2xl font-bold mb-4 text-gray-800"><?php echo __('Close Shift'); ?></h2>
+	<p class="text-gray-600 mb-4"><?php echo __('Closing this shift will stop all running tables, record their sales, and archive them so they are not visible in future shifts. The data will remain in the database.'); ?></p>
+	<div class="flex gap-4">
+		<a href="?action=shift_close_receipt<?php echo $shiftId ? '&shift_id=' . intval($shiftId) : ''; ?>" target="_blank" class="inline-block bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition duration-200">
+			<i class="fas fa-print mr-2"></i><?php echo __('Print Receipt'); ?>
+		</a>
+		<a href="?action=close_schedule_session" class="inline-block bg-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-700 transition duration-200">
+			<?php echo __('Close Shift and Archive Tables'); ?>
+		</a>
+	</div>
+</div>
+<?php endif; ?>
 
 <?php include __DIR__ . '/../footer.php'; ?>

@@ -17,11 +17,20 @@ class Shift {
             `starting_currency` ENUM('riel', 'usd') NOT NULL DEFAULT 'riel',
             `opened_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             `closed_at` TIMESTAMP NULL DEFAULT NULL,
-            `closed_by` VARCHAR(50) DEFAULT NULL
+            `closed_by` VARCHAR(50) DEFAULT NULL,
+            `total_sales` DECIMAL(10,2) DEFAULT 0,
+            `total_spent` DECIMAL(10,2) DEFAULT 0,
+            `net_cash` DECIMAL(10,2) DEFAULT 0,
+            `duration_seconds` INT DEFAULT 0
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         $this->db->query($sql);
+        // Note: If 'id' is not AUTO_INCREMENT, run manually: ALTER TABLE shifts MODIFY COLUMN id INT AUTO_INCREMENT;
         // Ensure closed_by column exists for backward compatibility
         $this->db->query("ALTER TABLE shifts ADD COLUMN IF NOT EXISTS closed_by VARCHAR(50) DEFAULT NULL");
+        $this->db->query("ALTER TABLE shifts ADD COLUMN IF NOT EXISTS total_sales DECIMAL(10,2) DEFAULT 0");
+        $this->db->query("ALTER TABLE shifts ADD COLUMN IF NOT EXISTS total_spent DECIMAL(10,2) DEFAULT 0");
+        $this->db->query("ALTER TABLE shifts ADD COLUMN IF NOT EXISTS net_cash DECIMAL(10,2) DEFAULT 0");
+        $this->db->query("ALTER TABLE shifts ADD COLUMN IF NOT EXISTS duration_seconds INT DEFAULT 0");
     }
 
     public function open($cashierId, $cashierName, $startingCash, $startingCurrency) {
@@ -30,8 +39,12 @@ class Shift {
         if (!$stmt) return false;
         $stmt->bind_param('isds', $cashierId, $cashierName, $startingCash, $startingCurrency);
         $res = $stmt->execute();
+        if (!$res) {
+            error_log("Shift open failed: " . $this->db->error);
+            return false;
+        }
         $stmt->close();
-        return $res ? $this->db->insert_id : false;
+        return $this->db->insert_id;
     }
 
     public function close($shiftId, $closedBy = null) {
@@ -57,7 +70,7 @@ class Shift {
 
     public function getClosedShiftsToday() {
         $this->ensureTable();
-        $stmt = $this->db->prepare("SELECT s.*, SUM(t.price * t.quantity) as total_sales, TIMESTAMPDIFF(SECOND, s.opened_at, s.closed_at) as duration_seconds FROM shifts s LEFT JOIN transactions t ON t.seller_name = s.cashier_name AND DATE(t.date) = DATE(s.opened_at) WHERE DATE(s.closed_at) = CURDATE() AND s.closed_at IS NOT NULL GROUP BY s.id ORDER BY s.closed_at DESC");
+        $stmt = $this->db->prepare("SELECT s.*, s.duration_seconds FROM shifts s WHERE DATE(s.closed_at) = CURDATE() AND s.closed_at IS NOT NULL ORDER BY s.closed_at DESC");
         if (!$stmt) return [];
         $stmt->execute();
         $result = $stmt->get_result();

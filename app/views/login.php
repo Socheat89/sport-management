@@ -100,12 +100,6 @@ if (class_exists('Setting')) {
             </button>
         </form>
 
-        <div class="mt-8 text-center">
-            <div class="text-xs text-gray-500 bg-gray-50 rounded-lg p-3">
-                <i class="fas fa-info-circle mr-1"></i>
-                Default: <strong>superadmin</strong> / <strong>admin123</strong>
-            </div>
-        </div>
-    </div>
+
 </body>
 </html>

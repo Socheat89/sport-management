@@ -22,18 +22,21 @@ class Setting {
     }
 
     private function ensureKVTable() {
-        $sql = "CREATE TABLE IF NOT EXISTS `app_kv` (
-            `name` VARCHAR(100) NOT NULL PRIMARY KEY,
-            `value` TEXT DEFAULT NULL,
-            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-        $res = $this->db->query($sql);
-        if (!$res) {
-            // Debug
-            file_put_contents(__DIR__ . '/../debug.log', date('Y-m-d H:i:s') . ' - Failed to create app_kv table: ' . $this->db->error . "\n", FILE_APPEND);
-        } else {
-            // Debug
-            file_put_contents(__DIR__ . '/../debug.log', date('Y-m-d H:i:s') . ' - app_kv table ensured' . "\n", FILE_APPEND);
+        $result = $this->db->query("SHOW TABLES LIKE 'app_kv'");
+        if ($result->num_rows == 0) {
+            $sql = "CREATE TABLE `app_kv` (
+                `name` VARCHAR(100) NOT NULL PRIMARY KEY,
+                `value` TEXT DEFAULT NULL,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+            $res = $this->db->query($sql);
+            if (!$res) {
+                // Debug
+                file_put_contents(__DIR__ . '/../debug.log', date('Y-m-d H:i:s') . ' - Failed to create app_kv table: ' . $this->db->error . "\n", FILE_APPEND);
+            } else {
+                // Debug
+                file_put_contents(__DIR__ . '/../debug.log', date('Y-m-d H:i:s') . ' - app_kv table ensured' . "\n", FILE_APPEND);
+            }
         }
     }
 

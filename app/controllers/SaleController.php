@@ -9,12 +9,55 @@ class SaleController {
         $start = $_GET['start'] ?? date('Y-m-d', strtotime('-30 days'));
         $end = $_GET['end'] ?? date('Y-m-d');
         $seller = ($_SESSION['user']['role'] ?? '') === 'pos' ? $_SESSION['user']['username'] : null;
+        // Load table_sales rows
         $tableSales = $tableSaleModel->getByDateRange($start, $end, $seller);
-        
-        // Calculate totals
-        $totalSales = 0;
+        // Also load any game_tables rows that have total_price set (some flows save totals on game_tables)
+        $gameTableSales = $tableSaleModel->getGameTableSalesByDateRange($start, $end, $seller);
+
+        // Build a set of existing table_sales keys (table_id + stop_date) so we prefer table_sales
+        $seenKeys = [];
+        foreach ($tableSales as $tsRow) {
+            $tId = $tsRow['table_id'] ?? ($tsRow['table_id'] ?? null);
+            $stop = $tsRow['stop_time'] ?? $tsRow['created_at'] ?? null;
+            $stopDate = $stop ? date('Y-m-d', strtotime($stop)) : null;
+            if ($tId && $stopDate) {
+                $seenKeys[$tId . '|' . $stopDate] = true;
+            }
+        }
+
+        // Normalize and merge game_table rows into the same shape as table_sales rows
+        foreach ($gameTableSales as $g) {
+            // If there's already a table_sales entry for the same table and day, skip the game_tables row
+            $gTableId = $g['table_id'] ?? null;
+            $gDate = isset($g['created_at']) ? date('Y-m-d', strtotime($g['created_at'])) : null;
+            if ($gTableId && $gDate && isset($seenKeys[$gTableId . '|' . $gDate])) {
+                continue;
+            }
+            $mapped = [];
+            $mapped['table_id'] = $g['table_id'];
+            $mapped['table_name'] = $g['table_name'];
+            $mapped['sport_type'] = $g['sport_type'] ?? null;
+            $mapped['day_type'] = $g['day_type'] ?? null;
+            // Use created_at as stop_time for these entries
+            $mapped['stop_time'] = $g['created_at'] ?? null;
+            $mapped['start_time'] = $g['start_time'] ?? null;
+            $mapped['duration_minutes'] = intval($g['duration_minutes'] ?? 0);
+            // Prefer DB-stored price components when available
+            $mapped['original_price'] = floatval($g['original_price'] ?? 0);
+            $mapped['added_price'] = floatval($g['added_price'] ?? 0);
+            // price_per_hour may not be stored on game_tables; leave as null so view can decide
+            $mapped['price_per_hour'] = isset($g['price_per_hour']) ? floatval($g['price_per_hour']) : null;
+            $mapped['total_price'] = floatval($g['total_price'] ?? 0);
+            $mapped['processed_by'] = $g['processed_by'] ?? null;
+            $mapped['shift_id'] = $g['shift_id'] ?? null;
+            $mapped['created_at'] = $g['created_at'] ?? null;
+            $tableSales[] = $mapped;
+        }
+
+        // Calculate totals (sum of total_price across merged rows)
+        $totalSales = 0.0;
         foreach ($tableSales as $t) {
-            $totalSales += $t['total_price'];
+            $totalSales += floatval($t['total_price'] ?? 0);
         }
         
         include __DIR__ . '/../views/sale/sale_report.php';

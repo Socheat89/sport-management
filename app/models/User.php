@@ -25,6 +25,43 @@ class User {
         // Add column if not exists
         $alterSql = "ALTER TABLE users ADD COLUMN IF NOT EXISTS sidebar_permissions TEXT DEFAULT NULL";
         $this->db->query($alterSql);
+        
+        $alterSql2 = "ALTER TABLE users ADD COLUMN IF NOT EXISTS table_list_filter VARCHAR(20) DEFAULT 'all'";
+        $this->db->query($alterSql2);
+        
+        $alterSql3 = "ALTER TABLE users ADD COLUMN IF NOT EXISTS table_list_sort VARCHAR(20) DEFAULT 'month_desc'";
+        $this->db->query($alterSql3);
+    }
+
+    /**
+     * Return default sidebar permissions for a given role.
+     *
+     * @param string $role
+     * @return array
+     */
+    private function getDefaultPermissions($role) {
+        $defaults = [
+            'super_admin' => [
+                'dashboard' => true,
+                'users' => true,
+                'settings' => true,
+                'reports' => true,
+            ],
+            'admin' => [
+                'dashboard' => true,
+                'users' => true,
+                'settings' => false,
+                'reports' => true,
+            ],
+            'pos' => [
+                'dashboard' => true,
+                'sales' => true,
+                'inventory' => true,
+                'reports' => false,
+            ],
+        ];
+
+        return isset($defaults[$role]) ? $defaults[$role] : $defaults['pos'];
     }
 
     public function create($username, $password, $role = 'pos', $sidebar_permissions = null) {
@@ -164,16 +201,33 @@ class User {
         return null;
     }
 
-    public function getDefaultPermissions($role) {
-        switch ($role) {
-            case 'super_admin':
-                return ['dashboard', 'schedule', 'book_table', 'inventory', 'pos', 'sale', 'settings', 'users'];
-            case 'admin':
-                return ['dashboard', 'schedule', 'book_table', 'inventory', 'pos', 'sale', 'settings'];
-            case 'pos':
-            default:
-                return ['dashboard', 'schedule', 'pos', 'sale'];
+    public function getTableListPreferences($userId) {
+        $this->ensureTable();
+        $stmt = $this->db->prepare("SELECT table_list_filter, table_list_sort FROM users WHERE id = ?");
+        if (!$stmt) return ['filter' => 'all', 'sort' => 'month_desc'];
+        $filter = null; $sort = null;
+        $stmt->bind_result($filter, $sort);
+        $stmt->bind_param('i', $userId);
+        $stmt->execute();
+        if ($stmt->fetch()) {
+            $stmt->close();
+            return [
+                'filter' => $filter ?: 'all',
+                'sort' => $sort ?: 'month_desc'
+            ];
         }
+        $stmt->close();
+        return ['filter' => 'all', 'sort' => 'month_desc'];
+    }
+
+    public function updateTableListPreferences($userId, $filter, $sort) {
+        $this->ensureTable();
+        $stmt = $this->db->prepare("UPDATE users SET table_list_filter = ?, table_list_sort = ? WHERE id = ?");
+        if (!$stmt) return false;
+        $stmt->bind_param('ssi', $filter, $sort, $userId);
+        $res = $stmt->execute();
+        $stmt->close();
+        return $res;
     }
 }
 ?>

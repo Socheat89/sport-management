@@ -9,11 +9,11 @@ class TableSale {
     }
 
     public function getByDateRange($start, $end, $processedBy = null) {
-        $sql = "SELECT * FROM table_sales WHERE DATE(stop_time) BETWEEN ? AND ?";
+        $sql = "SELECT ts.*, gt.discount FROM table_sales ts LEFT JOIN game_tables gt ON ts.table_id = gt.id WHERE DATE(ts.stop_time) BETWEEN ? AND ?";
         if ($processedBy) {
-            $sql .= " AND processed_by = ?";
+            $sql .= " AND ts.processed_by = ?";
         }
-        $sql .= " ORDER BY stop_time DESC";
+        $sql .= " ORDER BY ts.stop_time DESC";
         $stmt = $this->db->prepare($sql);
         if ($processedBy) {
             $stmt->bind_param("sss", $start, $end, $processedBy);
@@ -26,11 +26,11 @@ class TableSale {
     }
 
     public function getAll($processedBy = null) {
-        $sql = "SELECT * FROM table_sales";
+        $sql = "SELECT ts.*, gt.discount FROM table_sales ts LEFT JOIN game_tables gt ON ts.table_id = gt.id";
         if ($processedBy) {
-            $sql .= " WHERE processed_by = ?";
+            $sql .= " WHERE ts.processed_by = ?";
         }
-        $sql .= " ORDER BY stop_time DESC";
+        $sql .= " ORDER BY ts.stop_time DESC";
         $stmt = $this->db->prepare($sql);
         if ($processedBy) {
             $stmt->bind_param("s", $processedBy);
@@ -50,7 +50,9 @@ class TableSale {
     }
 
     public function getTodayTotal($processedBy = null) {
-        $sql = "SELECT SUM(total_price) as total FROM table_sales WHERE DATE(stop_time) = CURDATE()";
+        // Sum today's total from the game_tables.total_price column
+        // This uses the game_tables.created_at timestamp to determine "today".
+        $sql = "SELECT SUM(total_price) as total FROM game_tables WHERE DATE(created_at) = CURDATE()";
         if ($processedBy) {
             $sql .= " AND processed_by = ?";
         }
@@ -62,6 +64,34 @@ class TableSale {
         $result = $stmt->get_result();
         $row = $result->fetch_assoc();
         return $row['total'] ?? 0;
+    }
+
+    public function delete($id) {
+        $sql = "DELETE FROM table_sales WHERE id = ?";
+        $stmt = $this->db->prepare($sql);
+        $stmt->bind_param("i", $id);
+        return $stmt->execute();
+    }
+
+    /**
+     * Fetch records from game_tables that represent completed sales within a date range.
+     * This helps include rows where total_price is stored on game_tables instead of table_sales.
+     */
+    public function getGameTableSalesByDateRange($start, $end, $processedBy = null) {
+        $sql = "SELECT gt.id as table_id, gt.name as table_name, gt.sport_type, gt.day_type, gt.start_time, gt.minutes as duration_minutes, gt.original_price, gt.added_price, gt.total_price, gt.processed_by, gt.shift_id, gt.created_at FROM game_tables gt WHERE DATE(gt.created_at) BETWEEN ? AND ? AND gt.total_price IS NOT NULL AND gt.total_price > 0";
+        if ($processedBy) {
+            $sql .= " AND gt.processed_by = ?";
+        }
+        $sql .= " ORDER BY gt.created_at DESC";
+        $stmt = $this->db->prepare($sql);
+        if ($processedBy) {
+            $stmt->bind_param("sss", $start, $end, $processedBy);
+        } else {
+            $stmt->bind_param("ss", $start, $end);
+        }
+        $stmt->execute();
+        $result = $stmt->get_result();
+        return $result->fetch_all(MYSQLI_ASSOC);
     }
 }
 ?>

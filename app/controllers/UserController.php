@@ -3,7 +3,7 @@ require_once __DIR__ . '/../models/User.php';
 
 class UserController {
     public function index() {
-        if ($_SESSION['user']['role'] !== 'super_admin') {
+        if ($_SESSION['user']['role'] !== 'super_admin' && $_SESSION['user']['role'] !== 'admin') {
             header('Location: ?action=dashboard');
             exit;
         }
@@ -14,7 +14,7 @@ class UserController {
     }
 
     public function create() {
-        if ($_SESSION['user']['role'] !== 'super_admin') {
+        if ($_SESSION['user']['role'] !== 'super_admin' && $_SESSION['user']['role'] !== 'admin') {
             header('Location: ?action=dashboard');
             exit;
         }

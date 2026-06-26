@@ -1,0 +1,96 @@
+[02-Dec-2025 11:55:18 Asia/Phnom_Penh] PHP Fatal error:  Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php on line 13
+[02-Dec-2025 11:55:18 Asia/Phnom_Penh] [SHUTDOWN] Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+[02-Dec-2025 11:55:22 Asia/Phnom_Penh] PHP Fatal error:  Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php on line 13
+[02-Dec-2025 11:55:22 Asia/Phnom_Penh] [SHUTDOWN] Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+[02-Dec-2025 11:55:26 Asia/Phnom_Penh] PHP Fatal error:  Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php on line 13
+[02-Dec-2025 11:55:26 Asia/Phnom_Penh] [SHUTDOWN] Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+[02-Dec-2025 11:55:34 Asia/Phnom_Penh] PHP Fatal error:  Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php on line 13
+[02-Dec-2025 11:55:34 Asia/Phnom_Penh] [SHUTDOWN] Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+[02-Dec-2025 11:55:35 Asia/Phnom_Penh] PHP Fatal error:  Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php on line 13
+[02-Dec-2025 11:55:35 Asia/Phnom_Penh] [SHUTDOWN] Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+[02-Dec-2025 11:55:35 Asia/Phnom_Penh] PHP Fatal error:  Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php on line 13
+[02-Dec-2025 11:55:35 Asia/Phnom_Penh] [SHUTDOWN] Uncaught mysqli_sql_exception: Unknown or incorrect time zone: 'Asia/Phnom_Penh' in C:\xampp\htdocs\sport-management\app\models\Database.php:13
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\Database.php(13): mysqli->query('SET time_zone =...')
+#1 C:\xampp\htdocs\sport-management\app\models\Database.php(22): Database->__construct()
+#2 C:\xampp\htdocs\sport-management\app\models\Setting.php(9): Database::getInstance()
+#3 C:\xampp\htdocs\sport-management\public\index.php(39): Setting->__construct()
+#4 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\Database.php:13

@@ -1,0 +1,48 @@
+[02-Dec-2025 19:04:55 Asia/Phnom_Penh] Error in open_schedule_session: Field 'id' doesn't have a default value
+[02-Dec-2025 19:09:19 Asia/Phnom_Penh] Error in open_schedule_session: Field 'id' doesn't have a default value
+[04-Dec-2025 16:20:13 Asia/Phnom_Penh] PHP Warning:  Undefined array key "id" in C:\xampp\htdocs\sport-management\public\index.php on line 787
+[04-Dec-2025 16:20:13 Asia/Phnom_Penh] PHP Fatal error:  Uncaught mysqli_sql_exception: Cannot add or update a child row: a foreign key constraint fails (`sport_management`.`stock_movements`, CONSTRAINT `stock_movements_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE) in C:\xampp\htdocs\sport-management\app\models\StockMovement.php:30
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\StockMovement.php(30): mysqli_stmt->execute()
+#1 C:\xampp\htdocs\sport-management\app\models\Product.php(85): StockMovement->create(0, 'in', 24, 'Initial stock o...', 'admin')
+#2 C:\xampp\htdocs\sport-management\public\index.php(808): Product->create('\xE1\x9E\x8F\xE1\x9E\xB6\xE1\x9E\x9A\xE1\x9E\xB6\xE1\x9E\x84...', 24, '', NULL, NULL, 0.625, 0.0, 1, NULL)
+#3 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\StockMovement.php on line 30
+[04-Dec-2025 16:21:02 Asia/Phnom_Penh] PHP Warning:  Undefined array key "id" in C:\xampp\htdocs\sport-management\public\index.php on line 787
+[04-Dec-2025 16:21:02 Asia/Phnom_Penh] PHP Fatal error:  Uncaught mysqli_sql_exception: Cannot add or update a child row: a foreign key constraint fails (`sport_management`.`stock_movements`, CONSTRAINT `stock_movements_ibfk_1` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE) in C:\xampp\htdocs\sport-management\app\models\StockMovement.php:30
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\models\StockMovement.php(30): mysqli_stmt->execute()
+#1 C:\xampp\htdocs\sport-management\app\models\Product.php(85): StockMovement->create(0, 'in', 24, 'Initial stock o...', 'admin')
+#2 C:\xampp\htdocs\sport-management\public\index.php(808): Product->create('\xE1\x9E\x8F\xE1\x9E\xB6\xE1\x9E\x9A\xE1\x9E\xB6\xE1\x9E\x84...', 24, '', NULL, NULL, 0.625, 0.0, 1, 2)
+#3 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\models\StockMovement.php on line 30
+[04-Dec-2025 16:22:05 Asia/Phnom_Penh] PHP Warning:  Undefined array key "id" in C:\xampp\htdocs\sport-management\public\index.php on line 787
+[04-Dec-2025 16:22:30 Asia/Phnom_Penh] PHP Warning:  Undefined array key "id" in C:\xampp\htdocs\sport-management\public\index.php on line 787
+[04-Dec-2025 16:23:05 Asia/Phnom_Penh] PHP Warning:  Undefined array key "id" in C:\xampp\htdocs\sport-management\public\index.php on line 787
+[04-Dec-2025 16:23:28 Asia/Phnom_Penh] PHP Warning:  Undefined array key "id" in C:\xampp\htdocs\sport-management\public\index.php on line 787
+[29-Jan-2026 11:39:00 Asia/Phnom_Penh] PHP Fatal error:  Uncaught Error: Call to undefined function __() in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php:883
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\controllers\ScheduleController.php(253): include()
+#1 C:\xampp\htdocs\sport-management\public\index.php(1488): ScheduleController->shiftCloseReceipt()
+#2 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 883
+[29-Jan-2026 11:39:12 Asia/Phnom_Penh] PHP Fatal error:  Uncaught Error: Call to undefined function __() in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php:883
+Stack trace:
+#0 C:\xampp\htdocs\sport-management\app\controllers\ScheduleController.php(253): include()
+#1 C:\xampp\htdocs\sport-management\public\index.php(1488): ScheduleController->shiftCloseReceipt()
+#2 {main}
+  thrown in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 883
+[29-Jan-2026 11:39:56 Asia/Phnom_Penh] PHP Warning:  Undefined array key "id" in C:\xampp\htdocs\sport-management\public\index.php on line 852
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Warning:  Undefined variable $exchangeRate in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 445
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Warning:  Undefined variable $siteName in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 779
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Deprecated:  htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 779
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Warning:  Undefined variable $shopAddress in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 780
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Deprecated:  htmlspecialchars(): Passing null to parameter #1 ($string) of type string is deprecated in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 780
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Warning:  Undefined variable $posNetSale in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 845
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Deprecated:  number_format(): Passing null to parameter #1 ($num) of type float is deprecated in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 845
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Warning:  Undefined variable $netSale in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 846
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Deprecated:  number_format(): Passing null to parameter #1 ($num) of type float is deprecated in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 846
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Warning:  Undefined variable $netSale in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 853
+[29-Jan-2026 11:40:37 Asia/Phnom_Penh] PHP Deprecated:  number_format(): Passing null to parameter #1 ($num) of type float is deprecated in C:\xampp\htdocs\sport-management\app\views\schedule\shift_close_receipt.php on line 853
+[29-Jan-2026 11:52:32 Asia/Phnom_Penh] PHP Parse error:  syntax error, unexpected token "endif", expecting end of file in C:\xampp\htdocs\sport-management\app\views\schedule\index.php on line 1040
+[29-Jan-2026 11:55:56 Asia/Phnom_Penh] PHP Parse error:  syntax error, unexpected token "endif", expecting end of file in C:\xampp\htdocs\sport-management\app\views\schedule\index.php on line 1040

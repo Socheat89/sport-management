@@ -182,6 +182,84 @@ document.addEventListener('DOMContentLoaded', function() {
     // Initial apply to set count
     applyFilters();
 });
+
+// Handle edit link clicks
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.edit-link').forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const id = this.dataset.id;
+            fetch(`?action=edit_product&id=${id}&partial=1`)
+                .then(response => response.text())
+                .then(html => {
+                    document.getElementById('edit-product-content').innerHTML = html;
+                    const editPanel = document.getElementById('edit-product-panel');
+                    const overlay = document.getElementById('panel-overlay');
+                    editPanel.classList.remove('translate-x-full');
+                    overlay.classList.remove('hidden');
+                    // Run the toggle script for image type
+                    const sel = document.getElementById('modal_image_type_select');
+                    const urlDiv = document.getElementById('modal_image_url_div');
+                    const uploadDiv = document.getElementById('modal_image_upload_div');
+                    function toggleImageType() {
+                        if (!sel) return;
+                        if (sel.value === 'upload') {
+                            if (urlDiv) urlDiv.style.display = 'none';
+                            if (uploadDiv) uploadDiv.style.display = 'block';
+                        } else {
+                            if (urlDiv) urlDiv.style.display = 'block';
+                            if (uploadDiv) uploadDiv.style.display = 'none';
+                        }
+                    }
+                    if (sel) {
+                        sel.addEventListener('change', toggleImageType);
+                        toggleImageType(); // initial
+                    }
+                    // Currency buttons
+                    const currencyBtns = document.querySelectorAll('#modal_edit_form .currency-btn');
+                    const currencyInput = document.querySelector('#modal_edit_form input[name="currency"]');
+                    const currencySymbol = document.getElementById('modal_currency_symbol');
+                    const priceInput = document.querySelector('#modal_edit_form input[name="price"]');
+                    let currentCurrency = currencyInput ? currencyInput.value : 'usd';
+                    currencyBtns.forEach(btn => {
+                        btn.addEventListener('click', function() {
+                            const newCurrency = this.dataset.currency;
+                            if (newCurrency !== currentCurrency && priceInput) {
+                                const currentPrice = parseFloat(priceInput.value) || 0;
+                                if (currentCurrency === 'usd' && newCurrency === 'riel') {
+                                    priceInput.value = (currentPrice * window.EXCHANGE_RATE).toFixed(2);
+                                } else if (currentCurrency === 'riel' && newCurrency === 'usd') {
+                                    priceInput.value = (currentPrice / window.EXCHANGE_RATE).toFixed(2);
+                                }
+                                currentCurrency = newCurrency;
+                            }
+                            currencyBtns.forEach(b => {
+                                b.classList.remove('bg-blue-500', 'text-white', 'active');
+                                b.classList.add('bg-gray-300', 'text-gray-700');
+                            });
+                            this.classList.remove('bg-gray-300', 'text-gray-700');
+                            this.classList.add('bg-blue-500', 'text-white', 'active');
+                            if (currencyInput) currencyInput.value = this.dataset.currency;
+                            if (currencySymbol) {
+                                currencySymbol.textContent = this.dataset.currency === 'usd' ? '$' : '៛';
+                            }
+                        });
+                    });
+                    // Set initial active
+                    currencyBtns.forEach(btn => {
+                        if (btn.dataset.currency === currentCurrency) {
+                            btn.classList.remove('bg-gray-300', 'text-gray-700');
+                            btn.classList.add('bg-blue-500', 'text-white', 'active');
+                        } else {
+                            btn.classList.remove('bg-blue-500', 'text-white', 'active');
+                            btn.classList.add('bg-gray-300', 'text-gray-700');
+                        }
+                    });
+                })
+                .catch(error => console.error('Error loading edit form:', error));
+        });
+    });
+});
 </script>
 
 <?php if (isset($_GET['add'])): ?>

@@ -103,7 +103,7 @@ class Transaction {
     }
 
     public function getAll($seller = null) {
-        $sql = "SELECT t.*, p.name as product_name FROM transactions t LEFT JOIN products p ON t.product_id = p.id";
+        $sql = "SELECT t.*, p.name as product_name, p.image, p.image_data, p.mime_type FROM transactions t LEFT JOIN products p ON t.product_id = p.id";
         if ($seller) {
             $sql .= " WHERE t.seller_name = ?";
         }
@@ -124,7 +124,7 @@ class Transaction {
     }
 
     public function getRecent($hours = 24) {
-        $stmt = $this->db->prepare("SELECT t.*, p.name as product_name FROM transactions t LEFT JOIN products p ON t.product_id = p.id WHERE t.date >= DATE_SUB(NOW(), INTERVAL ? HOUR)");
+        $stmt = $this->db->prepare("SELECT t.*, p.name as product_name, p.image, p.image_data, p.mime_type FROM transactions t LEFT JOIN products p ON t.product_id = p.id WHERE t.date >= DATE_SUB(NOW(), INTERVAL ? HOUR)");
         $stmt->bind_param("i", $hours);
         $stmt->execute();
         $result = $stmt->get_result();
@@ -171,7 +171,7 @@ class Transaction {
     }
 
     public function getByDateRange($start, $end, $seller = null) {
-        $sql = "SELECT t.*, p.name as product_name FROM transactions t LEFT JOIN products p ON t.product_id = p.id WHERE DATE(t.date) BETWEEN ? AND ?";
+        $sql = "SELECT t.*, p.name as product_name, p.image, p.image_data, p.mime_type FROM transactions t LEFT JOIN products p ON t.product_id = p.id WHERE DATE(t.date) BETWEEN ? AND ?";
         if ($seller) {
             $sql .= " AND t.seller_name = ?";
         }
@@ -211,18 +211,9 @@ class Transaction {
 
     public function getByShiftId($shiftId, $openedAt = null, $seller = null) {
         $this->db->query("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS shift_id INT DEFAULT NULL");
-        $sql = "SELECT t.*, p.name as product_name FROM transactions t LEFT JOIN products p ON t.product_id = p.id WHERE (t.shift_id = ?";
-        $params = [$shiftId];
-        $types = "i";
-        if ($openedAt && $seller) {
-            $sql .= " OR (t.shift_id IS NULL AND t.date >= ? AND t.seller_name = ?)";
-            $params[] = $openedAt;
-            $params[] = $seller;
-            $types .= "ss";
-        }
-        $sql .= ") ORDER BY t.date DESC";
+        $sql = "SELECT t.*, p.name as product_name FROM transactions t LEFT JOIN products p ON t.product_id = p.id WHERE t.shift_id = ? ORDER BY t.date DESC";
         $stmt = $this->db->prepare($sql);
-        $stmt->bind_param($types, ...$params);
+        $stmt->bind_param("i", $shiftId);
         $stmt->execute();
         $result = $stmt->get_result();
         $transactions = $result->fetch_all(MYSQLI_ASSOC);
