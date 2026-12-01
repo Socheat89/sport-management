@@ -24,15 +24,21 @@ class Shift {
             `duration_seconds` INT DEFAULT 0
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         $this->db->query($sql);
-        // Ensure id is PRIMARY KEY and AUTO_INCREMENT (fixes dumps missing AUTO_INCREMENT)
+        // Ensure id is PRIMARY KEY and AUTO_INCREMENT (fixes dumps missing AUTO_INCREMENT or having id=0)
         try {
-            $pkCheck = $this->db->query("SHOW KEYS FROM `shifts` WHERE Key_name = 'PRIMARY'");
-            if ($pkCheck && $pkCheck->num_rows === 0) {
-                $this->db->query("ALTER TABLE `shifts` ADD PRIMARY KEY (`id`)");
-            }
             $colCheck = $this->db->query("SHOW COLUMNS FROM `shifts` LIKE 'id'");
             if ($colCheck && ($col = $colCheck->fetch_assoc())) {
                 if (stripos($col['Extra'] ?? '', 'auto_increment') === false) {
+                    // Reassign any id <= 0 rows first so ALTER TABLE AUTO_INCREMENT never collides
+                    $maxRes = $this->db->query("SELECT COALESCE(MAX(`id`), 0) AS max_id FROM `shifts`");
+                    $nextId = ($maxRes && ($mr = $maxRes->fetch_assoc())) ? intval($mr['max_id']) : 0;
+                    $this->db->query("SET @shift_next_id := {$nextId}");
+                    $this->db->query("UPDATE `shifts` SET `id` = (@shift_next_id := @shift_next_id + 1) WHERE `id` <= 0");
+
+                    $pkCheck = $this->db->query("SHOW KEYS FROM `shifts` WHERE Key_name = 'PRIMARY'");
+                    if ($pkCheck && $pkCheck->num_rows === 0) {
+                        $this->db->query("ALTER TABLE `shifts` ADD PRIMARY KEY (`id`)");
+                    }
                     $this->db->query("ALTER TABLE `shifts` MODIFY COLUMN `id` INT(11) NOT NULL AUTO_INCREMENT");
                 }
             }
