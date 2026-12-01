@@ -24,7 +24,22 @@ class Shift {
             `duration_seconds` INT DEFAULT 0
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         $this->db->query($sql);
-        // Note: If 'id' is not AUTO_INCREMENT, run manually: ALTER TABLE shifts MODIFY COLUMN id INT AUTO_INCREMENT;
+        // Ensure id is PRIMARY KEY and AUTO_INCREMENT (fixes dumps missing AUTO_INCREMENT)
+        try {
+            $pkCheck = $this->db->query("SHOW KEYS FROM `shifts` WHERE Key_name = 'PRIMARY'");
+            if ($pkCheck && $pkCheck->num_rows === 0) {
+                $this->db->query("ALTER TABLE `shifts` ADD PRIMARY KEY (`id`)");
+            }
+            $colCheck = $this->db->query("SHOW COLUMNS FROM `shifts` LIKE 'id'");
+            if ($colCheck && ($col = $colCheck->fetch_assoc())) {
+                if (stripos($col['Extra'] ?? '', 'auto_increment') === false) {
+                    $this->db->query("ALTER TABLE `shifts` MODIFY COLUMN `id` INT(11) NOT NULL AUTO_INCREMENT");
+                }
+            }
+        } catch (Throwable $e) {
+            error_log("Shift ensureTable id fix failed: " . $e->getMessage());
+        }
+
         // Ensure closed_by column exists for backward compatibility
         $this->db->query("ALTER TABLE shifts ADD COLUMN IF NOT EXISTS closed_by VARCHAR(50) DEFAULT NULL");
         $this->db->query("ALTER TABLE shifts ADD COLUMN IF NOT EXISTS total_sales DECIMAL(10,2) DEFAULT 0");
@@ -35,7 +50,7 @@ class Shift {
 
     public function open($cashierId, $cashierName, $startingCash, $startingCurrency) {
         $this->ensureTable();
-        $stmt = $this->db->prepare("INSERT INTO shifts (cashier_id, cashier_name, starting_cash, starting_currency) VALUES (?, ?, ?, ?)");
+        $stmt = $this->db->prepare("INSERT INTO shifts (cashier_id, cashier_name, starting_cash, starting_currency, opened_at) VALUES (?, ?, ?, ?, NOW())");
         if (!$stmt) return false;
         $stmt->bind_param('isds', $cashierId, $cashierName, $startingCash, $startingCurrency);
         $res = $stmt->execute();
