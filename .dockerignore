@@ -1,0 +1,9 @@
+.git
+.gitignore
+Dockerfile
+docker-compose.yml
+*.sql
+*.log
+public/error.log
+app/debug.log
+logs/*

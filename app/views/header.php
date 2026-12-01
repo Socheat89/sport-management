@@ -632,7 +632,7 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wght@0,200..900;1,200..900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@100..700&display=swap" rel="stylesheet">
-    <link rel="manifest" href="/sport-management/manifest.php">
+    <link rel="manifest" href="/manifest.php">
     <title><?php echo htmlspecialchars($_SESSION['site_name'] ?? 'Sport Management Dashboard'); ?></title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>

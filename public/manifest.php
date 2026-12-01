@@ -5,7 +5,7 @@ header('Content-Type: application/json');
   "name": "Happy Sports",
   "short_name": "Happy Sports",
   "description": "Happy Sports Management System",
-  "start_url": "/sport-management/",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#3498db",
