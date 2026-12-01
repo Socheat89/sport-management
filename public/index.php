@@ -2,9 +2,9 @@
 session_start();
 date_default_timezone_set('Asia/Phnom_Penh');
 
-// Enable error reporting for debugging
-ini_set('display_errors', 1);
-error_reporting(E_ALL);
+// Log errors without exposing PHP notices/deprecations in the UI
+ini_set('display_errors', 0);
+error_reporting(E_ALL & ~E_DEPRECATED);
 ini_set('log_errors', 1);
 ini_set('error_log', __DIR__ . '/error.log');
 

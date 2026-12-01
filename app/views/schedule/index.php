@@ -758,8 +758,9 @@ function openSessionModal() {
                         
                         // Calculate total price accurately by considering shift changes over time
                         $totalPrice = 0;
-                        $currentTime = strtotime($t['start_time']);
-                        $endTime = strtotime($t['start_time']) + ($t['minutes'] * 60);
+                        $startTimestamp = !empty($t['start_time']) ? strtotime($t['start_time']) : false;
+                        $currentTime = $startTimestamp ?: 0;
+                        $endTime = $startTimestamp ? ($startTimestamp + (intval($t['minutes'] ?? 0) * 60)) : 0;
                         
                         // Calculate price for original booking period minute by minute
                         while ($currentTime < $endTime) {
