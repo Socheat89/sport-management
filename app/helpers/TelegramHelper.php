@@ -16,6 +16,12 @@ class TelegramHelper {
         
         $topicIdKey = 'telegram_topic_' . $topic;
         $topicId = $settingModel->getValue($topicIdKey);
+        // Reports use the same Telegram topics as their corresponding events.
+        if (empty($topicId) && $topic === 'receipt') {
+            $topicId = $settingModel->getValue('telegram_topic_shift');
+        } elseif (empty($topicId) && $topic === 'payment') {
+            $topicId = $settingModel->getValue('telegram_topic_booking');
+        }
         
         $url = "https://api.telegram.org/bot{$botToken}/sendMessage";
         $data = [
@@ -39,8 +45,14 @@ class TelegramHelper {
         
         $context  = stream_context_create($options);
         $result = @file_get_contents($url, false, $context);
-        
-        return $result !== false;
+        $status = $http_response_header[0] ?? '';
+        $response = is_string($result) ? json_decode($result, true) : null;
+        $ok = $result !== false && !empty($response['ok']) && preg_match('/\s2\d\d\s/', $status);
+
+        if (!$ok) {
+            error_log('Telegram send failed: ' . ($result ?: $status ?: 'No response'));
+        }
+        return $ok;
     }
 
     public static function format($template, $variables = []) {

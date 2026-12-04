@@ -989,7 +989,23 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $duration_hours = floatval($_POST['duration_hours']);
         $processed_by = $_SESSION['user']['username'] ?? null;
         if ($table_id > 0 && !empty($booked_by) && !empty($phone) && !empty($booking_date) && !empty($start_time) && $duration_hours > 0) {
-            $tableModel->book($table_id, $booked_by, $phone, $processed_by, $booking_date, $start_time, $duration_hours);
+            if ($tableModel->book($table_id, $booked_by, $phone, $processed_by, $booking_date, $start_time, $duration_hours)) {
+                $bookedTable = $tableModel->getById($table_id);
+                $bookingSetting = new Setting();
+                $bookingCurrency = strtoupper($bookingSetting->getValue('table_booking_currency') ?? 'usd');
+                $bookingVariables = [
+                    'table_name' => $bookedTable['name'] ?? 'Unknown',
+                    'customer_name' => $booked_by,
+                    'phone' => $phone,
+                    'booking_date' => $booking_date,
+                    'start_time' => $start_time,
+                    'duration' => $duration_hours,
+                    'total_price' => number_format(floatval($bookedTable['total_price'] ?? 0), 2),
+                    'currency' => $bookingCurrency
+                ];
+                $bookingDefault = "📦 <b>ការកក់តារាងថ្មី</b>\n🏟️ តារាង: {table_name}\n👤 អតិថិជន: {customer_name}\n📞 ទូរស័ព្ទ: {phone}\n📅 ថ្ងៃកក់: {booking_date}\n⏰ ម៉ោងលេង: {start_time}\n⏱️ រយៈពេល: {duration} ម៉ោង\n💰 តម្លៃសរុប: {total_price} {currency}";
+                TelegramHelper::sendTemplated('booking', $bookingVariables, $bookingDefault);
+            }
         }
         header('Location: ?action=book_table&success=1');
         exit;
@@ -1158,6 +1174,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         require_once __DIR__ . '/../app/models/Shift.php';
         $posShiftModel = new Shift();
         $openPosShift = $posShiftModel->getOpenShift();
+        $closedPosTotal = 0.0;
+        $closedTableTotal = 0.0;
+        $closedNetCash = 0.0;
         if ($openPosShift) {
             try {
                 $posShiftId = intval($openPosShift['id']);
@@ -1187,10 +1206,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 $tableSales = (float)($row2['total'] ?? 0);
                 $stmt2->close();
                 $totalSales += $tableSales;
+                $closedPosTotal = $totalSales - $tableSales;
+                $closedTableTotal = $tableSales;
 
                 $totalSpent = 0.0; // No expenses tracking yet
                 $startingCash = (float)$openPosShift['starting_cash'];
                 $netCash = $startingCash + $totalSales - $totalSpent;
+                $closedNetCash = $netCash;
 
                 $openedTs = strtotime($openedAt);
                 if ($openedTs <= 0) { $openedTs = time(); }
@@ -1213,6 +1235,20 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 // You may add logging here if desired
             }
         }
+        // Notify Telegram once with the complete sports-session close summary.
+        $closeCurrency = strtoupper((new Setting())->getValue('table_booking_currency') ?? 'usd');
+        $closeVariables = [
+            'date' => date('Y-m-d'),
+            'pos_sales' => number_format($closedPosTotal, 2),
+            'table_sales' => number_format($closedTableTotal, 2),
+            'grand_total' => number_format($closedPosTotal + $closedTableTotal, 2),
+            'cash_count' => number_format($closedNetCash, 2),
+            'short_over' => '0.00',
+            'cashier' => $closer ?: 'Unknown',
+            'currency' => $closeCurrency
+        ];
+        $closeDefault = "🏁 <b>របាយការណ៍បិទវគ្គ</b>\n📅 ថ្ងៃ: {date}\n🛒 លក់ POS: {pos_sales} {currency}\n🏟️ លក់តារាង: {table_sales} {currency}\n💰 សរុប: {grand_total} {currency}\n💵 សាច់ប្រាក់សរុប: {cash_count} {currency}\n👤 អ្នកបិទ: {cashier}";
+        TelegramHelper::sendTemplated('receipt', $closeVariables, $closeDefault);
         header('Location: ?action=schedule');
         exit;
     } elseif ($action == 'save_shift') {
