@@ -1330,3 +1330,11 @@ if (file_exists(__DIR__ . '/../models/GameTable.php')) {
     </script>
     <main id="main-content" class="main-content ml-0 <?php echo $isDisplay ? '' : 'md:ml-72'; ?> <?php echo $isDisplay ? 'p-0' : 'p-6'; ?> min-h-screen <?php echo $isDisplay ? 'bg-white' : 'bg-gradient-to-br from-gray-50 to-gray-100'; ?>">
         <div class="container w-full mx-auto <?php echo $isDisplay ? '' : 'bg-white p-4 rounded-2xl shadow-2xl'; ?>">
+            <?php if (!$isDisplay): ?>
+            <div class="mb-4">
+                <button type="button" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href='?action=dashboard'; }" class="inline-flex items-center gap-2 rounded-lg bg-gray-100 px-4 py-2 text-gray-700 shadow-sm transition hover:bg-gray-200 hover:text-gray-900" aria-label="<?php echo __('ថយក្រោយ'); ?>">
+                    <i class="fas fa-arrow-left"></i>
+                    <span><?php echo __('ថយក្រោយ'); ?></span>
+                </button>
+            </div>
+            <?php endif; ?>

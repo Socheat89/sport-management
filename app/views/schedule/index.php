@@ -618,11 +618,11 @@ function openSessionModal() {
                                     </form>
                                     
                                     
-                                    <form method="post" action="?action=delete_table" onsubmit="return openDeleteModal(<?= $t['id'] ?>);">
-                                        <input type="hidden" name="id" value="<?= $t['id'] ?>">
-                                        <button type="submit" class="text-red-600 hover:text-red-800 p-1 rounded transition-colors" title="<?php echo __('លុប'); ?>"><i class="fas fa-trash"></i></button>
-                                    </form>
                                     <?php endif; ?>
+                                    <form method="post" action="?action=delete_table" onsubmit="return openDeleteModal(<?= $t['id'] ?>);" class="inline">
+                                        <input type="hidden" name="id" value="<?= $t['id'] ?>">
+                                        <button type="submit" class="text-red-600 hover:text-red-800 p-1 rounded transition-colors" title="<?php echo __('លុបតារាង'); ?>"><i class="fas fa-trash"></i></button>
+                                    </form>
                                 
                                 </div>
                                 <!-- Mobile actions -->
@@ -644,11 +644,11 @@ function openSessionModal() {
                                         </form>
                                         
                                         
+                                        <?php endif; ?>
                                         <form method="post" action="?action=delete_table" onsubmit="return openDeleteModal(<?= $t['id'] ?>);">
                                             <input type="hidden" name="id" value="<?= $t['id'] ?>">
-                                            <button type="submit" class="text-red-600 py-1 px-2 hover:bg-red-50 rounded transition-colors w-full text-left"><?php echo __('លុប'); ?></button>
+                                            <button type="submit" class="text-red-600 py-1 px-2 hover:bg-red-50 rounded transition-colors w-full text-left"><i class="fas fa-trash mr-1"></i><?php echo __('លុបតារាង'); ?></button>
                                         </form>
-                                        <?php endif; ?>
                                     
                                     </div>
                                 </div>
