@@ -16,6 +16,11 @@ class TelegramHelper {
         
         $topicIdKey = 'telegram_topic_' . $topic;
         $topicId = $settingModel->getValue($topicIdKey);
+        if (empty($topicId) && $topic === 'receipt') {
+            $topicId = $settingModel->getValue('telegram_topic_shift');
+        } elseif (empty($topicId) && $topic === 'payment') {
+            $topicId = $settingModel->getValue('telegram_topic_booking');
+        }
         // Reports use the same Telegram topics as their corresponding events.
         if (empty($topicId) && $topic === 'receipt') {
             $topicId = $settingModel->getValue('telegram_topic_shift');
@@ -39,6 +44,7 @@ class TelegramHelper {
                 'header'  => "Content-type: application/x-www-form-urlencoded\r\n",
                 'method'  => 'POST',
                 'content' => http_build_query($data),
+                'timeout' => 10,
                 'ignore_errors' => true
             ]
         ];
