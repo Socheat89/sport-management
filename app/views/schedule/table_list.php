@@ -303,7 +303,7 @@ if ($sort === 'month_asc') {
                                         <button onclick="printReceipt(<?php echo $sale['id']; ?>)" class="inline-flex items-center px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition duration-200 shadow-md hover:shadow-lg" title="ព្រីនបង្កាន់ដៃ">
                                             <i class="fas fa-print mr-2"></i>ព្រីន
                                         </button>
-                                        <?php if (isset($_SESSION['user']) && in_array($_SESSION['user']['role'], ['admin', 'super_admin'])): ?>
+                                        <?php if (isset($_SESSION['user']) && (in_array($_SESSION['user']['role'], ['admin', 'super_admin']) || in_array('schedule', $_SESSION['user']['sidebar_permissions'] ?? []))): ?>
                                         <button onclick="confirmDelete(<?php echo $sale['id']; ?>, '<?php echo addslashes(htmlspecialchars($sale['table_name'])); ?>')" class="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-medium rounded-lg transition duration-200 shadow-md hover:shadow-lg" title="លុបការលក់តារាង">
                                             <i class="fas fa-trash mr-2"></i>លុប
                                         </button>

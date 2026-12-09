@@ -67,10 +67,32 @@ class TableSale {
     }
 
     public function delete($id) {
+        $sale = $this->getById($id);
         $sql = "DELETE FROM table_sales WHERE id = ?";
         $stmt = $this->db->prepare($sql);
         $stmt->bind_param("i", $id);
-        return $stmt->execute();
+        $deleted = $stmt->execute();
+        $stmt->close();
+
+        if ($deleted && $sale && !empty($sale['table_id'])) {
+            $tableId = intval($sale['table_id']);
+            $cntStmt = $this->db->prepare("SELECT COUNT(*) AS cnt FROM table_sales WHERE table_id = ?");
+            if ($cntStmt) {
+                $cntStmt->bind_param("i", $tableId);
+                $cntStmt->execute();
+                $row = $cntStmt->get_result()->fetch_assoc();
+                $cntStmt->close();
+                if (intval($row['cnt'] ?? 0) === 0) {
+                    $resetStmt = $this->db->prepare("UPDATE game_tables SET original_price = 0, added_price = 0, total_price = 0, discount = 0 WHERE id = ? AND is_running = 0 AND status = 'available'");
+                    if ($resetStmt) {
+                        $resetStmt->bind_param("i", $tableId);
+                        $resetStmt->execute();
+                        $resetStmt->close();
+                    }
+                }
+            }
+        }
+        return $deleted;
     }
 
     /**

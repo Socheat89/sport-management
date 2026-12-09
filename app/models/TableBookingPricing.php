@@ -84,6 +84,9 @@ class TableBookingPricing {
         foreach ($tableTimes as $time) {
             $addedStart = strtotime($time['start_time']);
             $addedEnd = strtotime($time['end_time']);
+            if ($addedStart !== false && $addedEnd !== false && $addedEnd < $addedStart) {
+                $addedEnd += 86400;
+            }
             $duration = $addedStart !== false && $addedEnd !== false
                 ? max(0, (int) round(($addedEnd - $addedStart) / 60)) : 0;
             $price = $this->intervalPrice($rates, $addedStart, $duration);

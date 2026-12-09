@@ -186,8 +186,10 @@ class ScheduleController {
     }
 
     public function deleteTableSale() {
-        // Check if user is admin or super_admin
-        if (!isset($_SESSION['user']) || !in_array($_SESSION['user']['role'], ['admin', 'super_admin'])) {
+        // Check if user is admin/super_admin or has schedule permission
+        $role = $_SESSION['user']['role'] ?? '';
+        $perms = $_SESSION['user']['sidebar_permissions'] ?? [];
+        if (!isset($_SESSION['user']) || (!in_array($role, ['admin', 'super_admin']) && !in_array('schedule', $perms))) {
             $_SESSION['error'] = 'អ្នកមិនមានសិទ្ធិលុបទិន្នន័យនេះទេ';
             header('Location: ?action=table_list');
             exit;

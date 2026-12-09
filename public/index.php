@@ -221,6 +221,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if ($start_time && $end_time) {
             $start = strtotime($start_time);
             $end = strtotime($end_time);
+            if ($end < $start) {
+                $end += 86400;
+            }
             $minutes = round(($end - $start) / 60);
             $durationHours = $minutes / 60.0;
         } else {
@@ -308,6 +311,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         if ($id > 0 && $name !== '' && $start_time !== '' && $end_time !== '') {
             $start = strtotime($start_time);
             $end = strtotime($end_time);
+            if ($end < $start) {
+                $end += 86400;
+            }
             $minutes = round(($end - $start) / 60);
             $durationHours = $minutes / 60.0;
             $pricing = new TableBookingPricing($setting);

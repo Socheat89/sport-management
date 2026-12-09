@@ -582,7 +582,7 @@ function openSessionModal() {
                                     
                                     
                                     <?php endif; ?>
-                                    <form method="post" action="?action=delete_table" onsubmit="return openDeleteModal(<?= $t['id'] ?>);">
+                                    <form method="post" action="?action=delete_table" onsubmit="return openDeleteModal(<?= $t['id'] ?>);" class="inline">
                                         <input type="hidden" name="id" value="<?= $t['id'] ?>">
                                         <button type="submit" class="text-red-600 hover:text-red-800 p-1 rounded transition-colors" title="<?php echo __('លុប'); ?>"><i class="fas fa-trash"></i></button>
                                     </form>
@@ -1434,7 +1434,10 @@ function bookingTableType(number, name) {
 function bookingIntervalPrice(startTime, endTime, rates) {
     const toMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
     const start = toMinutes(startTime);
-    const end = endTime ? toMinutes(endTime) : start + 60;
+    let end = endTime ? toMinutes(endTime) : start + 60;
+    if (endTime && end < start) {
+        end += 1440;
+    }
     let hourlyRateSum = 0;
     for (let minute = start; minute < end; minute++) {
         const hour = Math.floor(minute / 60) % 24;
@@ -1475,6 +1478,10 @@ function openAddTableModal(number, name) {
     const nameInput = document.querySelector('#add-table-modal input[name="name"]');
     if (nameInput) {
         nameInput.value = name;
+    }
+    const discountInput = document.getElementById('add_discount');
+    if (discountInput) {
+        discountInput.value = '';
     }
     calculateAddPrice();
     const modal = document.getElementById('add-table-modal');

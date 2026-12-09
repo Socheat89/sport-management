@@ -378,7 +378,7 @@ class GameTable {
     }
 
     public function book($id, $booked_by, $phone, $processed_by = null, $booking_date = null, $start_time = null, $duration_hours = null) {
-        $stmt = $this->db->prepare("UPDATE game_tables SET booked_by = ?, phone = ?, booked_at = NOW(), status = 'booked', processed_by = ?, booking_date = ?, start_time = CONCAT('2000-01-01 ', ?, ':00'), duration_hours = ? WHERE id = ? AND status = 'available'");
+        $stmt = $this->db->prepare("UPDATE game_tables SET booked_by = ?, phone = ?, booked_at = NOW(), status = 'booked', processed_by = ?, booking_date = ?, start_time = CONCAT('2000-01-01 ', ?, ':00'), duration_hours = ?, discount = 0 WHERE id = ? AND status = 'available'");
         $stmt->bind_param('sssssdi', $booked_by, $phone, $processed_by, $booking_date, $start_time, $duration_hours, $id);
         $res = $stmt->execute();
         $booked = $res && $stmt->affected_rows > 0;
@@ -390,7 +390,7 @@ class GameTable {
     }
 
     public function cancelBooking($id) {
-        $stmt = $this->db->prepare("UPDATE game_tables SET booked_by = NULL, phone = NULL, booked_at = NULL, status = 'available', processed_by = NULL, booking_date = NULL, start_time = NULL, duration_hours = NULL WHERE id = ?");
+        $stmt = $this->db->prepare("UPDATE game_tables SET booked_by = NULL, phone = NULL, booked_at = NULL, status = 'available', processed_by = NULL, booking_date = NULL, start_time = NULL, duration_hours = NULL, discount = 0, original_price = 0, added_price = 0, total_price = 0 WHERE id = ?");
         $stmt->bind_param('i', $id);
         $res = $stmt->execute();
         $stmt->close();
