@@ -244,36 +244,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             }
         }
         $tableName = $setting->getValue('table_name_' . $table_number) ?: 'Table ' . $table_number;
-        // Determine table type based on number mappings first, then name
-        $tableType = 'small';
-        
-        // Check number mappings (use defaults if not set)
-        $smallNumbers = $setting->getValue('table_type_small_numbers') ?: '1,2,3,4,5,6,7,8,9,10';
-        $bigBackNumbers = $setting->getValue('table_type_big_back_numbers') ?: '11,12,13,14,15';
-        $bigFrontNumbers = $setting->getValue('table_type_big_front_numbers') ?: '16,17,18,19,20';
-        
-        $smallList = array_map('intval', explode(',', $smallNumbers));
-        $bigBackList = array_map('intval', explode(',', $bigBackNumbers));
-        $bigFrontList = array_map('intval', explode(',', $bigFrontNumbers));
-        
-        if (in_array($table_number, $smallList)) {
-            $tableType = 'small';
-        } elseif (in_array($table_number, $bigBackList)) {
-            $tableType = 'big_back';
-        } elseif (in_array($table_number, $bigFrontList)) {
-            $tableType = 'big_front';
-        }
-        
-        // Name-based detection can override number mapping
-        if (strpos($tableName, 'ធំ') !== false) {
-            if (strpos($tableName, 'ក្រោយ') !== false) {
-                $tableType = 'big_back';
-            } elseif (strpos($tableName, 'មុខ') !== false) {
-                $tableType = 'big_front';
-            } else {
-                $tableType = 'big_back';
-            }
-        }
+        $pricing = new TableBookingPricing($setting);
+        $tableType = $pricing->tableType($table_number, $tableName);
         if ($id == 0) {
             $newId = $tableModel->add($sport, $tableName, $minutes, $day_type, $table_number, $start_time, $shift_id, $durationHours, $tableType, $shift_type);
             if ($newId) {
@@ -286,70 +258,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                     $stmt->close();
                 }
 
-                // Persist pricing snapshot using 0.5h blocks for original booking
-                $dayTypeStr = ($day_type === 'holiday') ? 'weekend' : $day_type;
-                $priceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_' . $shift_type;
-                $pricePerHour = $setting->getValue($priceKey);
-                if (empty($pricePerHour)) {
-                    $basePriceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_morning';
-                    $basePrice = $setting->getValue($basePriceKey);
-                    if (empty($basePrice)) {
-                        $normalPrice = $setting->getValue('table_booking_price_normal_per_hour') ?: '5.00';
-                        $weekendPrice = $setting->getValue('table_booking_price_weekend_per_hour') ?: '6.00';
-                        $holidayPrice = $setting->getValue('table_booking_price_holiday_per_hour') ?: '8.00';
-                        $basePrice = ($day_type === 'weekend') ? $weekendPrice : (($day_type === 'holiday') ? $holidayPrice : $normalPrice);
-                    }
-                    $shiftMultiplier = 1.0;
-                    if ($shift_type === 'afternoon') $shiftMultiplier = 1.5;
-                    elseif ($shift_type === 'night') $shiftMultiplier = 2.0;
-                    $pricePerHour = $basePrice * $shiftMultiplier;
-                }
-                $bookingCurrency = $setting->getValue('table_booking_currency') ?? 'usd';
-                if ($bookingCurrency === 'riel') {
-                    $pricePerHour *= ($setting->getValue('exchange_rate') ?? 4000);
-                }
-                // Compute original price minute-by-minute from provided start/end to respect shift boundaries
-                $originalPrice = 0.0;
-                if (!empty($start_time) && !empty($end_time)) {
-                    $startTs = strtotime('2000-01-01 ' . $start_time . ':00');
-                    $endTs = strtotime('2000-01-01 ' . $end_time . ':00');
-                    if ($endTs > $startTs) {
-                        $cur = $startTs;
-                        while ($cur < $endTs) {
-                            $hr = intval(date('H', $cur));
-                            $curShift = ($hr >= 6 && $hr < 16) ? 'morning' : (($hr >= 16 && $hr < 18) ? 'afternoon' : 'night');
-                            $curKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_' . $curShift;
-                            $curPerHour = $setting->getValue($curKey);
-                            if (empty($curPerHour)) {
-                                $baseKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_morning';
-                                $base = $setting->getValue($baseKey);
-                                if (empty($base)) {
-                                    $normalPrice = $setting->getValue('table_booking_price_normal_per_hour') ?: '5.00';
-                                    $weekendPrice = $setting->getValue('table_booking_price_weekend_per_hour') ?: '6.00';
-                                    $holidayPrice = $setting->getValue('table_booking_price_holiday_per_hour') ?: '8.00';
-                                    $base = ($day_type === 'weekend') ? $weekendPrice : (($day_type === 'holiday') ? $holidayPrice : $normalPrice);
-                                }
-                                $mult = ($curShift === 'afternoon') ? 1.5 : (($curShift === 'night') ? 2.0 : 1.0);
-                                $curPerHour = $base * $mult;
-                            }
-                            if ($bookingCurrency === 'riel') { $curPerHour *= ($setting->getValue('exchange_rate') ?? 4000); }
-                            $originalPrice += $curPerHour / 60.0;
-                            $cur += 60;
-                        }
-                    }
-                } else {
-                    // Fallback to minutes-based blocks when times are missing
-                    $originalBlocks = round(($minutes / 60.0) * 2) / 2;
-                    $originalPrice = $pricePerHour * $originalBlocks;
-                }
-                $addedPrice = 0.0;
-                $discount = floatval($_POST['discount'] ?? 0);
-                $totalPrice = $originalPrice + $addedPrice - $discount;
-                if ($totalPrice < 0) $totalPrice = 0;
-                $stmt2 = $db->prepare("UPDATE game_tables SET original_price = ?, added_price = ?, total_price = ?, discount = ? WHERE id = ?");
-                $stmt2->bind_param('ddddi', $originalPrice, $addedPrice, $totalPrice, $discount, $newId);
-                $stmt2->execute();
-                $stmt2->close();
+                $price = $tableModel->refreshPricing($newId, $_POST['discount'] ?? 0, $pricing);
+                $totalPrice = $price['totalPrice'];
 
                 // Telegram Notification for Booking
                 $variables = [
@@ -370,18 +280,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 exit;
             }
         } elseif ($id > 0 && $customerName !== '') {
-            // Determine table type based on name for update
-            $updateTableType = 'small';
-            if (strpos($tableName, 'ធំ') !== false) {
-                if (strpos($tableName, 'ក្រោយ') !== false) {
-                    $updateTableType = 'big_back';
-                } elseif (strpos($tableName, 'មុខ') !== false) {
-                    $updateTableType = 'big_front';
-                } else {
-                    $updateTableType = 'big_back';
-                }
-            }
-            $tableModel->update($id, $sport, $tableName, $minutes, $day_type, $start_time, $shift_id, $durationHours, $updateTableType, $shift_type);
+            $tableModel->update($id, $sport, $tableName, $minutes, $day_type, $start_time, $shift_id, $durationHours, $tableType, $shift_type, $table_number);
+            $tableModel->refreshPricing($id, $_POST['discount'] ?? null, $pricing);
             // Update booked details if editing
             $db = Database::getInstance()->getConnection();
             $stmt = $db->prepare("UPDATE game_tables SET booked_by = ?, phone = ? WHERE id = ?");
@@ -410,108 +310,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $end = strtotime($end_time);
             $minutes = round(($end - $start) / 60);
             $durationHours = $minutes / 60.0;
-            // Determine table type based on number mappings first, then name
-            $editTableType = 'small';
-            
-            // Check number mappings (use defaults if not set)
-            $smallNumbers = $setting->getValue('table_type_small_numbers') ?: '1,2,3,4,5,6,7,8,9,10';
-            $bigBackNumbers = $setting->getValue('table_type_big_back_numbers') ?: '11,12,13,14,15';
-            $bigFrontNumbers = $setting->getValue('table_type_big_front_numbers') ?: '16,17,18,19,20';
-            
-            $smallList = array_map('intval', explode(',', $smallNumbers));
-            $bigBackList = array_map('intval', explode(',', $bigBackNumbers));
-            $bigFrontList = array_map('intval', explode(',', $bigFrontNumbers));
-            
-            if (in_array($table_number, $smallList)) {
-                $editTableType = 'small';
-            } elseif (in_array($table_number, $bigBackList)) {
-                $editTableType = 'big_back';
-            } elseif (in_array($table_number, $bigFrontList)) {
-                $editTableType = 'big_front';
-            }
-            
-            // Name-based detection can override number mapping
-            if (strpos($name, 'ធំ') !== false) {
-                if (strpos($name, 'ក្រោយ') !== false) {
-                    $editTableType = 'big_back';
-                } elseif (strpos($name, 'មុខ') !== false) {
-                    $editTableType = 'big_front';
-                } else {
-                    $editTableType = 'big_back';
-                }
-            }
-            $tableModel->update($id, $sport_type, $name, $minutes, $day_type, $start_time, $shift_id, $durationHours, $editTableType, $shift_type);
-            
-            // Recalculate and update pricing with discount
-            $dayTypeStr = ($day_type === 'holiday') ? 'weekend' : $day_type;
-            $priceKey = 'table_price_' . $editTableType . '_' . $dayTypeStr . '_' . $shift_type;
-            $pricePerHour = $setting->getValue($priceKey);
-            if (empty($pricePerHour)) {
-                $basePriceKey = 'table_price_' . $editTableType . '_' . $dayTypeStr . '_morning';
-                $basePrice = $setting->getValue($basePriceKey);
-                if (empty($basePrice)) {
-                    $normalPrice = $setting->getValue('table_booking_price_normal_per_hour') ?: '5.00';
-                    $weekendPrice = $setting->getValue('table_booking_price_weekend_per_hour') ?: '6.00';
-                    $holidayPrice = $setting->getValue('table_booking_price_holiday_per_hour') ?: '8.00';
-                    $basePrice = ($day_type === 'weekend') ? $weekendPrice : (($day_type === 'holiday') ? $holidayPrice : $normalPrice);
-                }
-                $shiftMultiplier = 1.0;
-                if ($shift_type === 'afternoon') $shiftMultiplier = 1.5;
-                elseif ($shift_type === 'night') $shiftMultiplier = 2.0;
-                $pricePerHour = $basePrice * $shiftMultiplier;
-            }
-            $bookingCurrency = $setting->getValue('table_booking_currency') ?? 'usd';
-            if ($bookingCurrency === 'riel') {
-                $pricePerHour *= ($setting->getValue('exchange_rate') ?? 4000);
-            }
-            // Compute original price minute-by-minute from provided start/end
-            $originalPrice = 0.0;
-            if (!empty($start_time) && !empty($end_time)) {
-                $startTs = strtotime('2000-01-01 ' . $start_time . ':00');
-                $endTs = strtotime('2000-01-01 ' . $end_time . ':00');
-                if ($endTs > $startTs) {
-                    $cur = $startTs;
-                    while ($cur < $endTs) {
-                        $hr = intval(date('H', $cur));
-                        $curShift = ($hr >= 6 && $hr < 16) ? 'morning' : (($hr >= 16 && $hr < 18) ? 'afternoon' : 'night');
-                        $curKey = 'table_price_' . $editTableType . '_' . $dayTypeStr . '_' . $curShift;
-                        $curPerHour = $setting->getValue($curKey);
-                        if (empty($curPerHour)) {
-                            $baseKey = 'table_price_' . $editTableType . '_' . $dayTypeStr . '_morning';
-                            $base = $setting->getValue($baseKey);
-                            if (empty($base)) {
-                                $normalPrice = $setting->getValue('table_booking_price_normal_per_hour') ?: '5.00';
-                                $weekendPrice = $setting->getValue('table_booking_price_weekend_per_hour') ?: '6.00';
-                                $holidayPrice = $setting->getValue('table_booking_price_holiday_per_hour') ?: '8.00';
-                                $base = ($day_type === 'weekend') ? $weekendPrice : (($day_type === 'holiday') ? $holidayPrice : $normalPrice);
-                            }
-                            $mult = ($curShift === 'afternoon') ? 1.5 : (($curShift === 'night') ? 2.0 : 1.0);
-                            $curPerHour = $base * $mult;
-                        }
-                        if ($bookingCurrency === 'riel') { $curPerHour *= ($setting->getValue('exchange_rate') ?? 4000); }
-                        $originalPrice += $curPerHour / 60.0;
-                        $cur += 60;
-                    }
-                }
-            } else {
-                // Fallback to minutes-based blocks when times are missing
-                $originalBlocks = round(($minutes / 60.0) * 2) / 2;
-                $originalPrice = $pricePerHour * $originalBlocks;
-            }
-            
-            // Get existing added_price
+            $pricing = new TableBookingPricing($setting);
             $existingTable = $tableModel->getById($id);
-            $addedPrice = floatval($existingTable['added_price'] ?? 0);
-            
-            $discount = floatval($_POST['discount'] ?? 0);
-            $totalPrice = $originalPrice + $addedPrice - $discount;
-            if ($totalPrice < 0) $totalPrice = 0;
-            
-            $db = Database::getInstance()->getConnection();
-            $stmt = $db->prepare("UPDATE game_tables SET original_price = ?, total_price = ?, discount = ? WHERE id = ?");
-            $stmt->bind_param('dddi', $originalPrice, $totalPrice, $discount, $id);
-            $stmt->execute();
-            $stmt->close();
+            if ($existingTable) {
+                $tableNumber = $table_number > 0 ? $table_number : (int) $existingTable['table_number'];
+                $tableType = $pricing->tableType($tableNumber, $name);
+                if ($tableModel->update($id, $sport_type, $name, $minutes, $day_type, $start_time, $shift_id, $durationHours, $tableType, $shift_type, $tableNumber)) {
+                    $tableModel->refreshPricing($id, $_POST['discount'] ?? null, $pricing);
+                }
+            }
         }
         header('Location: ?action=schedule');
         exit;
@@ -519,10 +326,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         require_once __DIR__ . '/../app/models/GameTable.php';
         $tableModel = new GameTable();
         $id = intval($_POST['id'] ?? 0);
-        if ($id > 0) {
-            $tableModel->delete($id);
-        }
-        header('Location: ?action=schedule');
+        $deleted = $id > 0 && $tableModel->delete($id);
+        header('Location: ?action=schedule' . ($deleted ? '' : '&error=delete_table'));
         exit;
     } elseif ($action == 'add_table_time') {
         require_once __DIR__ . '/../app/models/GameTable.php';
@@ -533,78 +338,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $shiftId = intval($_POST['shift_id'] ?? 0);
         if ($tableId > 0 && $startTime && $endTime) {
             $tableModel->addTableTime($tableId, $startTime, $endTime, $shiftId ?: null);
-            // Recompute pricing snapshot and persist to game_tables
-            require_once __DIR__ . '/../app/models/Setting.php';
-            $setting = new Setting();
-            $tableModel = new GameTable();
-            $table = $tableModel->getById($tableId);
-            if ($table) {
-                $dayTypeStr = ($table['day_type'] === 'holiday') ? 'weekend' : $table['day_type'];
-                $tableType = $table['table_type'] ?? 'small';
-                $shiftType = $table['shift_type'] ?? 'morning';
-                $priceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_' . $shiftType;
-                $pricePerHour = $setting->getValue($priceKey);
-                if (empty($pricePerHour)) {
-                    $basePriceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_morning';
-                    $basePrice = $setting->getValue($basePriceKey);
-                    if (empty($basePrice)) {
-                        $normalPrice = $setting->getValue('table_booking_price_normal_per_hour') ?: '5.00';
-                        $weekendPrice = $setting->getValue('table_booking_price_weekend_per_hour') ?: '6.00';
-                        $holidayPrice = $setting->getValue('table_booking_price_holiday_per_hour') ?: '8.00';
-                        $basePrice = ($table['day_type'] === 'weekend') ? $weekendPrice : (($table['day_type'] === 'holiday') ? $holidayPrice : $normalPrice);
-                    }
-                    $shiftMultiplier = 1.0;
-                    if ($shiftType === 'afternoon') $shiftMultiplier = 1.5;
-                    elseif ($shiftType === 'night') $shiftMultiplier = 2.0;
-                    $pricePerHour = $basePrice * $shiftMultiplier;
-                }
-                $bookingCurrency = $setting->getValue('table_booking_currency') ?? 'usd';
-                if ($bookingCurrency === 'riel') {
-                    $pricePerHour *= ($setting->getValue('exchange_rate') ?? 4000);
-                }
-                $originalBlocks = round((($table['minutes'] ?? 0) / 60.0) * 2) / 2;
-                $originalPrice = $pricePerHour * $originalBlocks;
-
-                // Compute added times blocks and price
-                $tstart = strtotime($startTime);
-                $tend = strtotime($endTime);
-                $addedMinutes = max(0, round(($tend - $tstart) / 60));
-                // determine shift for added time
-                $timeStartHour = intval(date('H', $tstart));
-                if ($timeStartHour >= 6 && $timeStartHour < 16) $timeShiftType = 'morning';
-                elseif ($timeStartHour >= 16 && $timeStartHour < 18) $timeShiftType = 'afternoon';
-                else $timeShiftType = 'night';
-                $timePriceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_' . $timeShiftType;
-                $timePricePerHour = $setting->getValue($timePriceKey);
-                if (empty($timePricePerHour)) {
-                    $basePriceKey2 = 'table_price_' . $tableType . '_' . $dayTypeStr . '_morning';
-                    $basePrice2 = $setting->getValue($basePriceKey2);
-                    if (empty($basePrice2)) {
-                        $normalPrice = $setting->getValue('table_booking_price_normal_per_hour') ?: '5.00';
-                        $weekendPrice = $setting->getValue('table_booking_price_weekend_per_hour') ?: '6.00';
-                        $holidayPrice = $setting->getValue('table_booking_price_holiday_per_hour') ?: '8.00';
-                        $basePrice2 = ($table['day_type'] === 'weekend') ? $weekendPrice : (($table['day_type'] === 'holiday') ? $holidayPrice : $normalPrice);
-                    }
-                    $shiftMultiplier2 = 1.0;
-                    if ($timeShiftType === 'afternoon') $shiftMultiplier2 = 1.5;
-                    elseif ($timeShiftType === 'night') $shiftMultiplier2 = 2.0;
-                    $timePricePerHour = $basePrice2 * $shiftMultiplier2;
-                }
-                if ($bookingCurrency === 'riel') {
-                    $timePricePerHour *= ($setting->getValue('exchange_rate') ?? 4000);
-                }
-                $timeBlocks = round(($addedMinutes / 60.0) * 2) / 2;
-                $addedPriceDelta = $timePricePerHour * $timeBlocks;
-                $newAddedPrice = floatval($table['added_price'] ?? 0) + $addedPriceDelta;
-                $discount = floatval($table['discount'] ?? 0);
-                $newTotalPrice = $originalPrice + $newAddedPrice - $discount;
-                if ($newTotalPrice < 0) $newTotalPrice = 0;
-                $db = Database::getInstance()->getConnection();
-                $stmt3 = $db->prepare("UPDATE game_tables SET original_price = ?, added_price = ?, total_price = ? WHERE id = ?");
-                $stmt3->bind_param('dddi', $originalPrice, $newAddedPrice, $newTotalPrice, $tableId);
-                $stmt3->execute();
-                $stmt3->close();
-            }
         }
         header('Location: ?action=schedule');
         exit;
@@ -679,7 +412,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $totalPrice = $tableModel->stop($id);
 
             // Telegram Notification for Table Payment
-            if ($totalPrice !== false) {
+            if (is_numeric($totalPrice)) {
                 require_once __DIR__ . '/../app/models/Setting.php';
                 $setting = new Setting();
                 $bookingCurr = $setting->getValue('table_booking_currency') ?? 'usd';
@@ -696,7 +429,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             // respond JSON for AJAX
             if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') {
                 header('Content-Type: application/json');
-                echo json_encode(['success' => true, 'total_price' => $totalPrice]);
+                echo json_encode(['success' => $totalPrice !== false, 'total_price' => $totalPrice]);
                 exit;
             }
         }
@@ -1639,147 +1372,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $transactionModel = new Transaction();
             $posTransactions = $transactionModel->getByTableId($id);
             
-            // If table is running, add current session as a sale
-            if ($table['is_running'] && $table['start_time']) {
-                require_once __DIR__ . '/../app/models/Setting.php';
-                $setting = new Setting();
-                $bookingCurrency = $setting->getValue('table_booking_currency') ?? 'usd';
-                $exchangeRate = $setting->getValue('exchange_rate') ?? 4000;
-                
-                // Determine shift type
-                $startHour = date('H', strtotime($table['start_time']));
-                if ($startHour >= 6 && $startHour < 16) {
-                    $shiftType = 'morning';
-                } elseif ($startHour >= 16 && $startHour < 18) {
-                    $shiftType = 'afternoon';
-                } else {
-                    $shiftType = 'night';
-                }
-                
-                // Get table type dynamically
-                $tableType = 'small';
-                $smallNumbers = $setting->getValue('table_type_small_numbers') ?: '1,2,3,4,5,6,7,8,9,10';
-                $bigBackNumbers = $setting->getValue('table_type_big_back_numbers') ?: '11,12,13,14,15';
-                $bigFrontNumbers = $setting->getValue('table_type_big_front_numbers') ?: '16,17,18,19,20';
-                
-                $smallList = array_map('intval', explode(',', $smallNumbers));
-                $bigBackList = array_map('intval', explode(',', $bigBackNumbers));
-                $bigFrontList = array_map('intval', explode(',', $bigFrontNumbers));
-                
-                $tableNumber = $table['table_number'] ?? 0;
-                $tableName = $table['name'] ?? '';
-                
-                // Extract number from name if not set
-                if ($tableNumber == 0) {
-                    if (preg_match('/Table\s+(\d+)/i', $tableName, $matches)) {
-                        $tableNumber = intval($matches[1]);
-                    }
-                }
-                
-                if (in_array($tableNumber, $smallList)) {
-                    $tableType = 'small';
-                } elseif (in_array($tableNumber, $bigBackList)) {
-                    $tableType = 'big_back';
-                } elseif (in_array($tableNumber, $bigFrontList)) {
-                    $tableType = 'big_front';
-                }
-                
-                // Name-based override
-                if (strpos($tableName, 'ធំ') !== false) {
-                    if (strpos($tableName, 'ក្រោយ') !== false) {
-                        $tableType = 'big_back';
-                    } elseif (strpos($tableName, 'មុខ') !== false) {
-                        $tableType = 'big_front';
-                    } else {
-                        $tableType = 'big_back';
-                    }
-                }
-                
-                // Get price per hour based on table type, day type, shift
-                $dayTypeStr = ($table['day_type'] === 'holiday') ? 'weekend' : $table['day_type'];
-                $priceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_' . $shiftType;
-                $pricePerHour = $setting->getValue($priceKey);
-                if (empty($pricePerHour)) {
-                    // Fallback
-                    $basePriceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_morning';
-                    $basePrice = $setting->getValue($basePriceKey);
-                    if (empty($basePrice)) {
-                        $normalPrice = $setting->getValue('table_booking_price_normal_per_hour') ?: '5.00';
-                        $weekendPrice = $setting->getValue('table_booking_price_weekend_per_hour') ?: '6.00';
-                        $holidayPrice = $setting->getValue('table_booking_price_holiday_per_hour') ?: '8.00';
-                        $basePrice = ($table['day_type'] === 'weekend') ? $weekendPrice : (($table['day_type'] === 'holiday') ? $holidayPrice : $normalPrice);
-                    }
-                    
-                    $shiftMultiplier = 1.0;
-                    if ($shiftType === 'afternoon') {
-                        $shiftMultiplier = 1.5;
-                    } elseif ($shiftType === 'night') {
-                        $shiftMultiplier = 2.0;
-                    }
-                    $pricePerHour = $basePrice * $shiftMultiplier;
-                }
-                
-                // Apply currency conversion
-                if ($bookingCurrency === 'riel') {
-                    $pricePerHour *= $exchangeRate;
-                }
-                
-                $start = strtotime($table['start_time']);
-                $now = time();
-                $durationMinutes = round(($now - $start) / 60);
-                $totalPrice = $pricePerHour * ($durationMinutes / 60);
-                
-                // Add additional times if any
-                $tableTimes = $tableModel->getTableTimes($id);
-                $additionalPrice = 0;
-                foreach ($tableTimes as $time) {
-                    $tstart = strtotime($time['start_time']);
-                    $tend = strtotime($time['end_time']);
-                    $durMin = 0;
-                    if ($tend > $tstart) {
-                        $durMin = round(($tend - $tstart) / 60);
-                    }
-                    // Determine price per hour for this added time
-                    $timePricePerHour = $pricePerHour; // default to main price
-                    if (!empty($time['shift_id'])) {
-                        // Get the specific shift's pricing
-                        $timeShiftId = $time['shift_id'];
-                        $timeStartHour = date('H', strtotime($time['start_time']));
-                        if ($timeStartHour >= 6 && $timeStartHour < 16) {
-                            $timeShiftType = 'morning';
-                        } elseif ($timeStartHour >= 16 && $timeStartHour < 18) {
-                            $timeShiftType = 'afternoon';
-                        } else {
-                            $timeShiftType = 'night';
-                        }
+            $includeCurrentBooking = $table['is_running'] || !empty($table['booked_by']) || empty($sales);
 
-                        $timePriceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_' . $timeShiftType;
-                        $timeSpecificPrice = $setting->getValue($timePriceKey);
-                        if (!empty($timeSpecificPrice)) {
-                            $timePricePerHour = $timeSpecificPrice;
-                            if ($bookingCurrency === 'riel') {
-                                $timePricePerHour *= $exchangeRate;
-                            }
-                        }
-                    }
-
-                    $additionalPrice += $timePricePerHour * ($durMin / 60);
-                }
-                $totalPrice += $additionalPrice;
-                
-                $currentSale = [
-                    'table_name' => $table['name'],
-                    'sport_type' => $table['sport_type'],
-                    'day_type' => $table['day_type'],
-                    'start_time' => $table['start_time'],
-                    'duration_minutes' => $durationMinutes,
-                    'price_per_hour' => $pricePerHour,
-                    'total_price' => $totalPrice,
-                    'discount' => $table['discount'] ?? 0
-                ];
-                array_unshift($sales, $currentSale); // Add to beginning
-            }
-            
             include __DIR__ . '/../app/views/schedule/table_receipt.php';
             break;
         case 'print_table_sale_receipt':
@@ -1795,12 +1389,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 header('Location: ?action=table_list');
                 exit;
             }
-            // Get discount from the table if it exists
-            require_once __DIR__ . '/../app/models/GameTable.php';
-            $tableModel = new GameTable();
-            $tableRecord = $tableModel->getById($sale['table_id']);
-            $discount = $tableRecord['discount'] ?? 0;
-            $sale['discount'] = $discount;
+            $includeCurrentBooking = false;
             // Create a table-like object for the receipt
             $table = [
                 'id' => $sale['table_id'],
@@ -1814,7 +1403,6 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 'price_per_hour' => $sale['price_per_hour'],
                 'shift_id' => $sale['shift_id'] ?? null,
                 'created_at' => $sale['created_at'],
-                'discount' => $discount
             ];
             // Set sales array for the receipt template
             $sales = [$sale];

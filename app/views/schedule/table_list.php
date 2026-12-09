@@ -192,7 +192,6 @@ if ($sort === 'month_asc') {
                                     }
 
                                     $breakdownLines = [];
-                                    $computedOriginal = 0.0;
                                     $summaryRateParts = [];
                                     if ($startTs && $stopTs && $stopTs > $startTs) {
                                         // Determine day type (treat holiday as weekend for pricing keys)
@@ -252,7 +251,6 @@ if ($sort === 'month_asc') {
                                             $hrs = $m / 60.0;
                                             $rate = $getShiftRate($shift);
                                             $amount = $rate * $hrs;
-                                            $computedOriginal += $amount;
                                             $summaryRateParts[] = $currencySymbol . number_format($rate, 2);
                                             $breakdownLines[] = sprintf('%s: %s%.2f/ម៉. × %.2f = %s%.2f',
                                                 $labels[$shift],
@@ -289,18 +287,7 @@ if ($sort === 'month_asc') {
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-blue-600">
                                     <?php
-                                    // Show the discounted breakdown like in index.php
-                                    $originalPrice = $computedOriginal; // Use computed original price instead of stored
-                                    $addedPrice = floatval($sale['added_price'] ?? 0);
-                                    $discount = floatval($sale['discount'] ?? 0);
-                                    $totalPrice = $originalPrice + $addedPrice - $discount;
-                                    $totalPrice = max(0, $totalPrice);
-                                    
-                                    if ($addedPrice > 0) {
-                                        echo $currencySymbol . number_format($originalPrice - $discount, 2) . ' + ' . $currencySymbol . number_format($addedPrice, 2) . ' = ' . $currencySymbol . number_format($totalPrice, 2);
-                                    } else {
-                                        echo $currencySymbol . number_format($totalPrice, 2);
-                                    }
+                                    echo $currencySymbol . number_format($sale['total_price'] ?? 0, 2);
                                     ?>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">

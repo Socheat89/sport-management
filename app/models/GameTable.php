@@ -1,5 +1,6 @@
 <?php
 require_once 'Database.php';
+require_once __DIR__ . '/TableBookingPricing.php';
 
 class GameTable {
     private $db;
@@ -199,15 +200,16 @@ class GameTable {
         return $res ? $insertId : false;
     }
 
-    public function getById($id) {
-        $stmt = $this->db->prepare("SELECT * FROM game_tables WHERE id = ? LIMIT 1");
+    public function getById($id, $forUpdate = false) {
+        $sql = "SELECT * FROM game_tables WHERE id = ? LIMIT 1";
+        $stmt = $this->db->prepare($sql . ($forUpdate ? ' FOR UPDATE' : ''));
         $stmt->bind_param('i', $id);
         $stmt->execute();
         $res = $stmt->get_result();
         return $res->fetch_assoc();
     }
 
-    public function update($id, $sport_type, $name, $minutes, $day_type = 'normal', $start_time = null, $shift_id = null, $duration_hours = null, $table_type = null, $shift_type = null) {
+    public function update($id, $sport_type, $name, $minutes, $day_type = 'normal', $start_time = null, $shift_id = null, $duration_hours = null, $table_type = null, $shift_type = null, $table_number = null) {
         $setParts = ["sport_type = ?", "name = ?", "minutes = ?", "day_type = ?", "start_time = CONCAT('2000-01-01 ', ?, ':00')", "shift_id = ?", "duration_hours = ?"];
         $params = [$sport_type, $name, $minutes, $day_type, $start_time, $shift_id, $duration_hours];
         $types = 'ssissid';
@@ -221,6 +223,11 @@ class GameTable {
             $params[] = $shift_type;
             $types .= 's';
         }
+        if ($table_number !== null) {
+            $setParts[] = "table_number = ?";
+            $params[] = $table_number;
+            $types .= 'i';
+        }
         $params[] = $id;
         $types .= 'i';
         $sql = "UPDATE game_tables SET " . implode(', ', $setParts) . " WHERE id = ?";
@@ -232,18 +239,28 @@ class GameTable {
     }
 
     public function delete($id) {
-        // First delete related sales records
-        $stmt = $this->db->prepare("DELETE FROM table_sales WHERE table_id = ?");
-        $stmt->bind_param('i', $id);
-        $stmt->execute();
-        $stmt->close();
+        $this->db->begin_transaction();
+        try {
+            if (!$this->getById($id, true)) {
+                $this->db->rollback();
+                return false;
+            }
+            $stmt = $this->db->prepare("DELETE FROM table_sales WHERE table_id = ?");
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
+            $stmt->close();
 
-        // Then delete the table
-        $stmt = $this->db->prepare("DELETE FROM game_tables WHERE id = ?");
-        $stmt->bind_param('i', $id);
-        $res = $stmt->execute();
-        $stmt->close();
-        return $res;
+            $stmt = $this->db->prepare("DELETE FROM game_tables WHERE id = ?");
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
+            $stmt->close();
+            $this->db->commit();
+            return true;
+        } catch (mysqli_sql_exception $error) {
+            $this->db->rollback();
+            $this->logError('Unable to delete table', ['table_id' => $id, 'db_error' => $error->getMessage()]);
+            return false;
+        }
     }
 
     public function duplicate($id) {
@@ -288,284 +305,88 @@ class GameTable {
         return $res;
     }
 
-    public function stop($id, $processedByOverride = null) {
-        // Get current table data
+    public function refreshPricing($id, $discount = null, ?TableBookingPricing $pricing = null) {
         $table = $this->getById($id);
-        if (!$table) return false;
-
-        $wasRunning = $table['is_running'];
-        $startTime = $table['start_time'];
-        $dayType = $table['day_type'];
-        $tableName = $table['name'];
-        $sportType = $table['sport_type'];
-        $processedBy = $processedByOverride ?: ($table['processed_by'] ?? null);
-        $shiftId = $table['shift_id'] ?? null;
-        $discount = floatval($table['discount'] ?? 0);
-
-        // Get price settings
-        require_once 'Setting.php';
-        $setting = new Setting();
-        $bookingCurrency = $setting->getValue('table_booking_currency') ?? 'usd';
-        $exchangeRate = $setting->getValue('exchange_rate') ?? 4000;
-
-        // Determine shift type - use stored shift_type if available, otherwise determine from start time
-        $shiftType = $table['shift_type'] ?? null;
-        if (empty($shiftType)) {
-            $startHour = date('H', strtotime($startTime));
-            if ($startHour >= 6 && $startHour < 16) {
-                $shiftType = 'morning';
-            } elseif ($startHour >= 16 && $startHour < 18) {
-                $shiftType = 'afternoon';
-            } else {
-                $shiftType = 'night';
-            }
+        if (!$table) {
+            return false;
         }
+        $table['discount'] = TableBookingPricing::normalizeDiscount($discount ?? $table['discount'] ?? 0);
+        $pricing = $pricing ?? new TableBookingPricing();
+        $price = $pricing->calculate($table, $this->getTableTimes($id));
+        $this->savePricing($id, $price, $table['discount']);
+        return $price;
+    }
 
-        // Get table type dynamically based on current mappings
-        $tableType = 'small'; // default
-        
-        // Check number mappings (use defaults if not set)
-        $smallNumbers = $setting->getValue('table_type_small_numbers') ?: '1,2,3,4,5,6,7,8,9,10';
-        $bigBackNumbers = $setting->getValue('table_type_big_back_numbers') ?: '11,12,13,14,15';
-        $bigFrontNumbers = $setting->getValue('table_type_big_front_numbers') ?: '16,17,18,19,20';
-        
-        $smallList = array_map('intval', explode(',', $smallNumbers));
-        $bigBackList = array_map('intval', explode(',', $bigBackNumbers));
-        $bigFrontList = array_map('intval', explode(',', $bigFrontNumbers));
-        
-        $tableNumber = $table['table_number'] ?? 0;
-        
-        // If table_number is not set, try to extract from name
-        if ($tableNumber == 0) {
-            $tableName = $table['name'] ?? '';
-            if (preg_match('/Table\s+(\d+)/i', $tableName, $matches)) {
-                $tableNumber = intval($matches[1]);
-            }
-        }
-        
-        if (in_array($tableNumber, $smallList)) {
-            $tableType = 'small';
-        } elseif (in_array($tableNumber, $bigBackList)) {
-            $tableType = 'big_back';
-        } elseif (in_array($tableNumber, $bigFrontList)) {
-            $tableType = 'big_front';
-        }
-        
-        // Name-based detection can override number mapping
-        $tableName = $table['name'] ?? '';
-        if (strpos($tableName, 'ធំ') !== false) {
-            if (strpos($tableName, 'ក្រោយ') !== false) {
-                $tableType = 'big_back';
-            } elseif (strpos($tableName, 'មុខ') !== false) {
-                $tableType = 'big_front';
-            } else {
-                $tableType = 'big_back';
-            }
-        }
+    private function savePricing($id, array $price, $discount) {
+        $stmt = $this->db->prepare("UPDATE game_tables SET original_price = ?, added_price = ?, total_price = ?, discount = ? WHERE id = ?");
+        $stmt->bind_param('ddddi', $price['originalPrice'], $price['addedPrice'], $price['totalPrice'], $discount, $id);
+        $stmt->execute();
+        $stmt->close();
+    }
 
-        // Get price per hour based on table type, day type, shift
-        $dayTypeStr = ($dayType === 'holiday') ? 'weekend' : $dayType; // treat holiday as weekend
-        $priceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_' . $shiftType;
-        $pricePerHour = $setting->getValue($priceKey);
-        if (empty($pricePerHour)) {
-            // Fallback: try to construct price from components
-            // Get base price for table type and day type
-            $basePriceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_morning'; // use morning as base
-            $basePrice = $setting->getValue($basePriceKey);
-            if (empty($basePrice)) {
-                // Ultimate fallback to old logic
-                $normalPrice = $setting->getValue('table_booking_price_normal_per_hour');
-                if (empty($normalPrice)) $normalPrice = '5.00';
-                $weekendPrice = $setting->getValue('table_booking_price_weekend_per_hour');
-                if (empty($weekendPrice)) $weekendPrice = '6.00';
-                $holidayPrice = $setting->getValue('table_booking_price_holiday_per_hour');
-                if (empty($holidayPrice)) $holidayPrice = '8.00';
-                $basePrice = ($dayType === 'weekend') ? $weekendPrice : (($dayType === 'holiday') ? $holidayPrice : $normalPrice);
-            }
-
-            // Apply shift multiplier if different from morning
-            $shiftMultiplier = 1.0;
-            if ($shiftType === 'afternoon') {
-                $shiftMultiplier = 1.5; // afternoon is typically 1.5x morning
-            } elseif ($shiftType === 'night') {
-                $shiftMultiplier = 2.0; // night is typically 2x morning
-            }
-            $pricePerHour = $basePrice * $shiftMultiplier;
-        }
-
-        // Apply currency conversion
-        if ($bookingCurrency === 'riel') {
-            $pricePerHour *= $exchangeRate;
-        }
-
-        // Compute total price using original booked minutes + any added times recorded in table_times
-        $totalPrice = 0;
-        $durationMinutesTotal = 0;
-        if ($wasRunning && $startTime) {
-            // Original booked minutes
-            $originalMinutes = intval($table['minutes'] ?? 0);
-            $originalDurationHours = $originalMinutes / 60;
-            $originalPrice = $pricePerHour * $originalDurationHours;
-
-            // Additional times
-            $tableTimes = $this->getTableTimes($id);
-            $additionalMinutes = 0;
-            $additionalPrice = 0;
-            foreach ($tableTimes as $time) {
-                $tstart = strtotime($time['start_time']);
-                $tend = strtotime($time['end_time']);
-                // handle if end < start (not expected) - treat as 0
-                $durMin = 0;
-                if ($tend > $tstart) {
-                    $durMin = round(($tend - $tstart) / 60);
-                }
-                $additionalMinutes += $durMin;
-
-                // Determine price per hour for this added time (shift-specific overrides)
-                $timePricePerHour = $pricePerHour; // default to main price
-                if (!empty($time['shift_id'])) {
-                    // Get the specific shift's pricing
-                    $timeShiftId = $time['shift_id'];
-                    $timeStartHour = date('H', strtotime($time['start_time']));
-                    if ($timeStartHour >= 6 && $timeStartHour < 16) {
-                        $timeShiftType = 'morning';
-                    } elseif ($timeStartHour >= 16 && $timeStartHour < 18) {
-                        $timeShiftType = 'afternoon';
-                    } else {
-                        $timeShiftType = 'night';
-                    }
-
-                    $timePriceKey = 'table_price_' . $tableType . '_' . $dayTypeStr . '_' . $timeShiftType;
-                    $timeSpecificPrice = $setting->getValue($timePriceKey);
-                    if (!empty($timeSpecificPrice)) {
-                        $timePricePerHour = $timeSpecificPrice;
-                        if ($bookingCurrency === 'riel') {
-                            $timePricePerHour *= $exchangeRate;
-                        }
-                    }
-                }
-
-                $additionalPrice += $timePricePerHour * ($durMin / 60);
-            }
-
-            $totalMinutes = $originalMinutes + $additionalMinutes;
-            $totalPrice = (float)($originalPrice + $additionalPrice);
-            $totalPrice = max(0, $totalPrice - $discount);
-            $durationMinutesTotal = (int)$totalMinutes;
-
-            // Compute explicit stop_time as start + total duration
-            $startTs = strtotime($startTime);
-            $stopTs = $startTs ? ($startTs + ($durationMinutesTotal * 60)) : time();
-            $stopTimeStr = date('Y-m-d H:i:s', $stopTs);
-
-            // Insert into table_sales with explicit stop_time
-            $shiftId = $table['shift_id'] ?? null;
-            $stmt = $this->db->prepare("INSERT INTO table_sales (table_id, table_name, sport_type, day_type, start_time, duration_minutes, price_per_hour, total_price, processed_by, shift_id, stop_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-            if (!$stmt) {
-                $this->logError('Prepare failed for table_sales insert (running)', ['db_error' => $this->db->error]);
+    public function stop($id, $processedByOverride = null) {
+        $this->db->begin_transaction();
+        try {
+            $table = $this->getById($id, true);
+            if (!$table) {
+                $this->db->rollback();
                 return false;
             }
-            // store price_per_hour as the effective price per hour
-            $createdForSale = !empty($table['created_at']) ? $table['created_at'] : $startTime;
-            $durationMinutesTotal = (int)$durationMinutesTotal;
-            $effectivePPH = $durationMinutesTotal > 0 ? (float)$totalPrice / ($durationMinutesTotal / 60.0) : 0.0;
-            $totalPrice = (float)$totalPrice;
-            $stmt->bind_param('issssiddsiss', $id, $tableName, $sportType, $dayType, $startTime, $durationMinutesTotal, $effectivePPH, $totalPrice, $processedBy, $shiftId, $stopTimeStr, $createdForSale);
-            if (!$stmt->execute()) {
-                $this->logError('Insert table_sales (running) failed', [
-                    'table_id' => $id,
-                    'name' => $tableName,
-                    'start_time' => $startTime,
-                    'duration' => $durationMinutesTotal,
-                    'price_per_hour' => $effectivePPH,
-                    'total_price' => $totalPrice,
-                    'shift_id' => $shiftId,
-                    'stop_time' => $stopTimeStr,
-                    'created_at' => $createdForSale,
-                ]);
+
+            $totalPrice = null;
+            if (!empty($table['start_time']) && ($table['is_running'] || !empty($table['booked_by']))) {
+                $pricing = new TableBookingPricing();
+                $price = $pricing->calculate($table, $this->getTableTimes($id));
+                $minutes = $price['originalMinutes'] + $price['addedMinutes'];
+                if ($table['is_running'] || $minutes > 0) {
+                    $startTime = $table['start_time'];
+                    if (!$table['is_running']) {
+                        $bookingDate = $table['booking_date'] ?: date('Y-m-d');
+                        $startTime = $bookingDate . ' ' . date('H:i:s', strtotime($startTime));
+                    }
+                    $stopTime = date('Y-m-d H:i:s', strtotime($startTime) + $minutes * 60);
+                    $createdAt = $table['created_at'] ?: $startTime;
+                    $processedBy = $processedByOverride ?: $table['processed_by'];
+                    $totalPrice = $price['totalPrice'];
+                    $effectiveRate = $minutes > 0 ? $totalPrice / ($minutes / 60) : 0.0;
+
+                    $stmt = $this->db->prepare("INSERT INTO table_sales (table_id, table_name, sport_type, day_type, start_time, duration_minutes, price_per_hour, total_price, processed_by, shift_id, stop_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                    $stmt->bind_param('issssiddsiss', $id, $table['name'], $table['sport_type'], $table['day_type'],
+                        $startTime, $minutes, $effectiveRate, $totalPrice, $processedBy, $table['shift_id'], $stopTime, $createdAt);
+                    $stmt->execute();
+                    $stmt->close();
+
+                    $this->savePricing($id, $price, TableBookingPricing::normalizeDiscount($table['discount']));
+                    $stmt = $this->db->prepare("DELETE FROM table_times WHERE table_id = ?");
+                    $stmt->bind_param('i', $id);
+                    $stmt->execute();
+                    $stmt->close();
+                }
             }
+
+            $stmt = $this->db->prepare("UPDATE game_tables SET is_running = 0, status = 'available', booked_by = NULL, phone = NULL, booked_at = NULL, processed_by = NULL, booking_date = NULL, duration_hours = NULL WHERE id = ?");
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
             $stmt->close();
-
-            // Delete added times after recording so card is clean for next session
-            $del = $this->db->prepare("DELETE FROM table_times WHERE table_id = ?");
-            $del->bind_param('i', $id);
-            $del->execute();
-            $del->close();
-        } elseif (!empty($table['booked_by'])) {
-            // For booked tables, calculate price based on booked duration
-            $durationHours = floatval($table['duration_hours'] ?? 0);
-            if ($durationHours > 0) {
-                $storedTotalPrice = floatval($table['total_price'] ?? 0);
-                $totalPrice = $storedTotalPrice > 0 ? $storedTotalPrice : (float)($pricePerHour * $durationHours);
-                $totalPrice = max(0, $totalPrice - $discount);
-                $durationMinutesTotal = (int)round($durationHours * 60);
-
-                // Use scheduled booking_date + selected start_time time-of-day as sale start
-                $startTimeTime = date('H:i:s', strtotime($table['start_time']));
-                $bookingDate = !empty($table['booking_date']) ? $table['booking_date'] : date('Y-m-d');
-                $startTime = $bookingDate . ' ' . $startTimeTime;
-
-                // Compute explicit stop_time
-                $startTs = strtotime($startTime);
-                $stopTs = $startTs ? ($startTs + ($durationMinutesTotal * 60)) : time();
-                $stopTimeStr = date('Y-m-d H:i:s', $stopTs);
-
-                // Insert into table_sales with explicit stop_time
-                $stmt = $this->db->prepare("INSERT INTO table_sales (table_id, table_name, sport_type, day_type, start_time, duration_minutes, price_per_hour, total_price, processed_by, shift_id, stop_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ");
-                if (!$stmt) {
-                    $this->logError('Prepare failed for table_sales insert (booked)', ['db_error' => $this->db->error]);
-                    return false;
-                }
-                $createdForSale = !empty($table['created_at']) ? $table['created_at'] : $startTime;
-                $durationMinutesTotal = (int)$durationMinutesTotal;
-                $effectivePPH = $durationMinutesTotal > 0 ? (float)$totalPrice / ($durationMinutesTotal / 60.0) : 0.0;
-                $totalPrice = (float)$totalPrice;
-                $stmt->bind_param('issssiddsiss', $id, $tableName, $sportType, $dayType, $startTime, $durationMinutesTotal, $effectivePPH, $totalPrice, $processedBy, $shiftId, $stopTimeStr, $createdForSale);
-                if (!$stmt->execute()) {
-                    $this->logError('Insert table_sales (booked) failed', [
-                        'table_id' => $id,
-                        'name' => $tableName,
-                        'start_time' => $startTime,
-                        'duration' => $durationMinutesTotal,
-                        'price_per_hour' => $effectivePPH,
-                        'total_price' => $totalPrice,
-                        'shift_id' => $shiftId,
-                        'stop_time' => $stopTimeStr,
-                        'created_at' => $createdForSale,
-                    ]);
-                }
-                $stmt->close();
-            }
+            $this->db->commit();
+            return $totalPrice ?? true;
+        } catch (mysqli_sql_exception $error) {
+            $this->db->rollback();
+            $this->logError('Unable to stop table', ['table_id' => $id, 'db_error' => $error->getMessage()]);
+            return false;
         }
-
-        // Update game_tables with total_price
-        if (!empty($totalPrice)) {
-            $updateStmt = $this->db->prepare("UPDATE game_tables SET total_price = ? WHERE id = ?");
-            $updateStmt->bind_param('di', $totalPrice, $id);
-            $updateStmt->execute();
-            $updateStmt->close();
-        }
-
-        // Stop the table - reset all running/booking fields
-        // Note: We do NOT reset start_time so that inactive tables can still show the last played time range
-        $stmt = $this->db->prepare("UPDATE game_tables SET is_running = 0, status = 'available', booked_by = NULL, phone = NULL, booked_at = NULL, processed_by = NULL, booking_date = NULL, duration_hours = NULL WHERE id = ?");
-        $stmt->bind_param('i', $id);
-        $res = $stmt->execute();
-        $stmt->close();
-
-        // return total price if inserted, otherwise boolean result
-        if (!empty($totalPrice)) {
-            return $totalPrice;
-        }
-        return $res;
     }
 
     public function book($id, $booked_by, $phone, $processed_by = null, $booking_date = null, $start_time = null, $duration_hours = null) {
         $stmt = $this->db->prepare("UPDATE game_tables SET booked_by = ?, phone = ?, booked_at = NOW(), status = 'booked', processed_by = ?, booking_date = ?, start_time = CONCAT('2000-01-01 ', ?, ':00'), duration_hours = ? WHERE id = ? AND status = 'available'");
         $stmt->bind_param('sssssdi', $booked_by, $phone, $processed_by, $booking_date, $start_time, $duration_hours, $id);
         $res = $stmt->execute();
+        $booked = $res && $stmt->affected_rows > 0;
         $stmt->close();
-        return $res;
+        if ($booked) {
+            $this->refreshPricing($id);
+        }
+        return $booked;
     }
 
     public function cancelBooking($id) {
@@ -610,6 +431,9 @@ class GameTable {
         $stmt->bind_param('issi', $tableId, $startTime, $endTime, $shiftId);
         $res = $stmt->execute();
         $stmt->close();
+        if ($res) {
+            $this->refreshPricing($tableId);
+        }
         return $res;
     }
 
@@ -622,10 +446,22 @@ class GameTable {
     }
 
     public function deleteTableTime($id) {
+        $query = $this->db->prepare("SELECT table_id FROM table_times WHERE id = ?");
+        $query->bind_param('i', $id);
+        $query->execute();
+        $time = $query->get_result()->fetch_assoc();
+        $query->close();
+        if (!$time) {
+            return false;
+        }
+
         $stmt = $this->db->prepare("DELETE FROM table_times WHERE id = ?");
         $stmt->bind_param('i', $id);
         $res = $stmt->execute();
         $stmt->close();
+        if ($res) {
+            $this->refreshPricing($time['table_id']);
+        }
         return $res;
     }
 }
